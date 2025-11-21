@@ -1,0 +1,108 @@
+package com.sse.client.component;
+import java.util.Map;
+
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sse.client.entity.ImportAllTablesRequest;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class NocoDBFullImportService {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+    private static final ObjectMapper mapper = new ObjectMapper();
+
+    public String importAllTables(ImportAllRequest req) {
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("xc-token", req.getApiToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        StringBuilder sb = new StringBuilder();
+
+        // -----------------------------------------------------------
+        // 1️⃣ Test DB Connection
+        // -----------------------------------------------------------
+        Map<String, Object> testConnectionBody = Map.of(
+                "client", "pg",
+                "connection", req.getConnection(),
+                "searchPath", new String[]{"public"},
+                "fk_integration_id", req.getIntegrationId()
+        );
+
+        Map<String, Object> testResp = post(
+                req.getNocodbUrl() + "/api/v1/db/meta/connection/test",
+                new HttpEntity<>(testConnectionBody, headers)
+        );
+
+        sb.append("Connection Test Successful: ").append(toJson(testResp)).append("\n");
+
+        // -----------------------------------------------------------
+        // 2️⃣ Add Source
+        // -----------------------------------------------------------
+        Map<String, Object> addSourceBody = Map.of(
+                "title", req.getTitle(),
+                "integrationId", req.getIntegrationId()
+        );
+
+        Map<String, Object> base = post(
+                req.getNocodbUrl() + "/api/v1/db/meta/projects/" + req.getProjectId() + "/bases/",
+                new HttpEntity<>(addSourceBody, headers)
+        );
+
+        String baseId = (String) base.get("id");
+        sb.append("Source Added: ").append(baseId).append("\n");
+
+        // -----------------------------------------------------------
+        // 3️⃣ Listen for Job Completion (NocoDB long polling)
+        // -----------------------------------------------------------
+        String jobUrl = req.getNocodbUrl() + "/jobs/listen";
+
+        for (int i = 0; i < 5; i++) {
+            Map<String, Object> jobResp = post(jobUrl, new HttpEntity<>(Map.of(), headers));
+            sb.append("Job Poll ").append(i + 1).append(": ").append(toJson(jobResp)).append("\n");
+        }
+
+        // -----------------------------------------------------------
+        // 4️⃣ Fetch Project Metadata
+        // -----------------------------------------------------------
+        ResponseEntity<Map> projectResp = restTemplate.exchange(
+                req.getNocodbUrl() + "/api/v1/db/meta/projects/" + req.getProjectId(),
+                HttpMethod.GET,
+                new HttpEntity<>(headers),
+                Map.class
+        );
+
+        sb.append("Project Metadata: ").append(toJson(projectResp.getBody())).append("\n");
+
+        return sb.toString();
+    }
+
+    private Map<String, Object> post(String url, HttpEntity<?> entity) {
+        ResponseEntity<Map> res =
+                restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+
+        if (!res.getStatusCode().is2xxSuccessful()) {
+            throw new RuntimeException("Failed API Call → " + url);
+        }
+
+        return res.getBody();
+    }
+
+    private String toJson(Object o) {
+        try {
+            return mapper.writeValueAsString(o);
+        } catch (Exception e) {
+            return o.toString();
+        }
+    }
+}

@@ -1,0 +1,21 @@
+package com.sse.client.service;
+
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+
+import com.sse.client.mdel.CreateBaseRequest;
+
+@FeignClient(
+        name = "nocodb",
+        url = "${nocodb.url}"
+)
+public interface NocoDbFeignClient {
+
+    @PostMapping("/api/v1/db/meta/projects/")
+    Object createBase(
+            @RequestBody CreateBaseRequest request,
+            @RequestHeader("xc-token") String token
+    );
+}

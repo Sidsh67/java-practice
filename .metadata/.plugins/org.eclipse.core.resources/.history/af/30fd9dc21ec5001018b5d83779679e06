@@ -1,0 +1,13 @@
+package com.sse.client.entity;
+
+public class BaseInfoDTO {
+    private String baseName;
+    private String integrationId;
+
+    public BaseInfoDTO(String baseName, String integrationId) {
+        this.baseName = baseName;
+        this.integrationId = integrationId;
+    }
+
+    // getters and setters
+}

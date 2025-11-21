@@ -1,0 +1,11 @@
+//package com.sse.client.entity;
+//
+//import lombok.Data;
+//
+//@Data
+//public class ImportSourceRequest {
+//    private String nocodbUrl;
+//    private String apiToken;
+//    private String sourceId;
+//}
+//

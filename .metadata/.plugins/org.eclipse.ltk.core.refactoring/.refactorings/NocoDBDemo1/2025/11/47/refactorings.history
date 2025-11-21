@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<session version="1.0">
+<refactoring accessors="true" comment="Delete element from project &apos;NocoDBDemo1&apos;&#x0D;&#x0A;- Original project: &apos;NocoDBDemo1&apos;&#x0D;&#x0A;- Original element: &apos;com.sse.client.mdel.CreateBaseRequest.java&apos;" description="Delete element" element1="/src\/main\/java=/optional=/true=/=/maven.pomderived=/true=/&lt;com.sse.client.mdel{CreateBaseRequest.java" elements="1" flags="589830" id="org.eclipse.jdt.ui.delete" resources="0" stamp="1763357632392" subPackages="false" version="1.0"/>
+</session>

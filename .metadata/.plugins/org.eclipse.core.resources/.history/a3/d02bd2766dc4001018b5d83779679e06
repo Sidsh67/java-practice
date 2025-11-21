@@ -1,0 +1,14 @@
+//package com.sse.client.entity;
+//
+//import lombok.AllArgsConstructor;
+//import lombok.Data;
+//
+//@Data
+//@AllArgsConstructor
+//public class ImportAllTablesResponse {
+//    private String integrationId;
+//    private String projectId;
+//    private String baseId;
+//    private String importJobId;
+//}
+//

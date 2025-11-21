@@ -1,0 +1,21 @@
+package com.sse.client.controller;
+
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/nocodb")
+public class NocoDbConnectorController {
+
+    private final NocoDbConnectorService connectorService;
+
+    public NocoDbConnectorController(NocoDbConnectorService connectorService) {
+        this.connectorService = connectorService;
+    }
+
+    @PostMapping("/connect")
+    public ResponseEntity<String> connectToNocoDb(@RequestBody ConnectionRequest request) {
+        return connectorService.connectDatabase(request);
+    }
+}

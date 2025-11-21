@@ -1,0 +1,9 @@
+package com.sse.client.entity;
+
+import jakarta.persistence.Id;
+
+public class Users {
+	 @Id
+	    private Long id;
+	    private String name;
+}

@@ -1,0 +1,24 @@
+package com.sse.client.entity;
+
+import java.util.Map;
+
+public class CreateProjectRequest {
+    private String title;
+    private Map<String, Object> meta;
+
+    public CreateProjectRequest(String title, Map<String, Object> meta) {
+        this.title = title;
+        this.meta = meta;
+    }
+
+    public CreateProjectRequest() {}
+
+    public String getTitle() {
+        return title;
+    }
+
+    public Map<String, Object> getMeta() {
+        return meta;
+    }
+}
+

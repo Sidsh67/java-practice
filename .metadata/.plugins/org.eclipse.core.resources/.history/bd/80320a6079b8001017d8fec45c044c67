@@ -1,0 +1,5 @@
+package com.sse.client.config;
+
+public class RestTemplateConfig {
+
+}

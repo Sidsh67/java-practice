@@ -1,0 +1,9 @@
+package com.sse.client.entity;
+
+@Data
+public class ImportAllRequest {
+    private String nocodbUrl;
+    private String apiToken;
+    private String title;
+    private Map<String, Object> config;
+}

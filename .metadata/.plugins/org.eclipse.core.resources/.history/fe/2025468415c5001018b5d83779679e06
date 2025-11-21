@@ -1,0 +1,8 @@
+package com.sse.client.entity;
+
+@Data
+public class BaseResponse {
+    private String id;
+    private String alias;
+    private String fk_integration_id;
+}

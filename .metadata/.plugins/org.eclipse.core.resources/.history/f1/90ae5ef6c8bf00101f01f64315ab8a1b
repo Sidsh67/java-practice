@@ -1,0 +1,50 @@
+package com.sse.client.component;
+
+@Service
+public class DataSyncService {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    public String syncData(SyncRequest request) {
+        ConnectionRequest conn = request.getConnection();
+
+        String jdbcUrl = "jdbc:" + conn.getDbType() + "://" + conn.getHost() + ":" + conn.getPort() + "/" + conn.getDatabaseName();
+
+        try (Connection connection = DriverManager.getConnection(jdbcUrl, conn.getUsername(), conn.getPassword())) {
+
+            // 1️⃣ Fetch data from source DB
+            String query = "SELECT * FROM " + request.getTableName();
+            Statement stmt = connection.createStatement();
+            ResultSet rs = stmt.executeQuery(query);
+
+            // 2️⃣ Prepare to push each record to NocoDB
+            String nocoUrl = String.format("%s/api/v1/%s/%s",
+                    conn.getNocodbUrl(), request.getNocodbProjectId(), request.getNocodbTableName());
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("xc-token", conn.getApiToken());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            int count = 0;
+
+            while (rs.next()) {
+                Map<String, Object> record = new LinkedHashMap<>();
+                ResultSetMetaData metaData = rs.getMetaData();
+
+                for (int i = 1; i <= metaData.getColumnCount(); i++) {
+                    record.put(metaData.getColumnName(i), rs.getObject(i));
+                }
+
+                HttpEntity<Map<String, Object>> entity = new HttpEntity<>(record, headers);
+                restTemplate.postForEntity(nocoUrl, entity, String.class);
+                count++;
+            }
+
+            return "✅ Synced " + count + " records to NocoDB table: " + request.getNocodbTableName();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "❌ Sync failed: " + e.getMessage();
+        }
+    }
+}

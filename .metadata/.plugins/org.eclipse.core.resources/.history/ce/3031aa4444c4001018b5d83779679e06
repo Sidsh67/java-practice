@@ -1,0 +1,22 @@
+package com.sse.client.controller;
+
+
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.sse.client.component.NocoDbNewService;
+
+@RestController
+@RequestMapping("/api/nocodb")
+public class NocoDbNewController {
+
+    private final NocoDbNewService nocoDBService;
+
+    @PostMapping("/create-project")
+    public ResponseEntity<?> createProject(@RequestBody CreateProjectRequest request) {
+        String result = nocoDBService.createProject(request);
+        return ResponseEntity.ok(result);
+    }
+}

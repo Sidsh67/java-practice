@@ -1,0 +1,95 @@
+package com.sse.client.component;
+
+import java.io.IOException;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sse.client.entity.SyncRequest;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+@Service
+public class NocoDBSyncService {
+
+    private final OkHttpClient client = new OkHttpClient();
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public int syncData(SyncRequest request) throws Exception {
+        // 1. Fetch data from NocoDB
+        Request httpRequest = new Request.Builder()
+                .url(request.getNocodbUrl())
+                .header("xc-token", request.getApiToken())
+                .build();
+
+        Response response = client.newCall(httpRequest).execute();
+        if (!response.isSuccessful()) {
+            throw new IOException("Failed to fetch from NocoDB: " + response.body().string());
+        }
+
+        String json = response.body().string();
+        JsonNode list = mapper.readTree(json).get("list");
+
+        if (list == null || !list.isArray()) {
+            throw new IOException("Invalid NocoDB response: no 'list' field found");
+        }
+
+        // 2. Connect to target DB dynamically
+        String jdbcUrl = String.format(
+                "jdbc:postgresql://%s:%d/%s",
+                request.getDbHost(), request.getDbPort(), request.getDbName()
+        );
+
+        try (Connection conn = DriverManager.getConnection(jdbcUrl, request.getDbUsername(), request.getDbPassword())) {
+            conn.setAutoCommit(false);
+
+            int inserted = 0;
+            for (JsonNode node : list) {
+                Map<String, String> mapping = request.getFieldMapping();
+                List<String> columns = new ArrayList<>();
+                List<String> placeholders = new ArrayList<>();
+                List<Object> values = new ArrayList<>();
+
+                for (Map.Entry<String, String> entry : mapping.entrySet()) {
+                    String nocodbField = entry.getKey();
+                    String dbColumn = entry.getValue();
+                    if (node.has(nocodbField)) {
+                        columns.add(dbColumn);
+                        placeholders.add("?");
+                        JsonNode val = node.get(nocodbField);
+                        if (val.isInt()) values.add(val.asInt());
+                        else if (val.isDouble()) values.add(val.asDouble());
+                        else values.add(val.asText());
+                    }
+                }
+
+                String sql = String.format(
+                        "INSERT INTO %s.%s (%s) VALUES (%s)",
+                        request.getDbSchema(),
+                        request.getDbTable(),
+                        String.join(",", columns),
+                        String.join(",", placeholders)
+                );
+
+                try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                    for (int i = 0; i < values.size(); i++) {
+                        stmt.setObject(i + 1, values.get(i));
+                    }
+                    stmt.executeUpdate();
+                    inserted++;
+                }
+            }
+
+            conn.commit();
+            return inserted;
+        }
+    }
+}

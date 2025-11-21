@@ -1,0 +1,9 @@
+package com.sse.client.entity;
+
+@Configuration
+@ConfigurationProperties(prefix = "nocodb")
+@Data
+public class NocoDBConfig {
+    private String url;
+    private String apiToken;
+}

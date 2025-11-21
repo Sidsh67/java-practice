@@ -1,0 +1,5 @@
+package com.sse.client.component;
+
+public class NocoDbNewService {
+
+}

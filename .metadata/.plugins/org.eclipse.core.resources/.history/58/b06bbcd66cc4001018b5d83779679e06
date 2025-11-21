@@ -1,0 +1,34 @@
+package com.sse.client.entity;
+
+import java.util.List;
+
+import lombok.Data;
+
+@Data
+public class CreateIntegrationRequest {
+    private String nocodbUrl;
+    private String apiToken;
+
+    private String title;
+    private String type;
+    private String sub_type;
+    private boolean is_private;
+
+    private Config config;
+
+    @Data
+    public static class Config {
+        private String client;
+        private Connection connection;
+        private List<String> searchPath;
+    }
+
+    @Data
+    public static class Connection {
+        private String host;
+        private String port;
+        private String user;
+        private String password;
+        private String database;
+    }
+}

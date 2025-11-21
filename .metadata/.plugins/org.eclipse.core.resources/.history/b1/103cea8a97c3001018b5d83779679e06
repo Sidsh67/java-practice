@@ -1,0 +1,15 @@
+package com.sse.client.controller;
+
+@RestController
+@RequestMapping("/api/nocodb")
+@RequiredArgsConstructor
+public class NocoDBImportController {
+
+    private final NocoDBImportService importService;
+
+    @PostMapping("/import-all")
+    public ResponseEntity<String> importAll(@RequestBody ImportAllTablesRequest request) {
+        String response = importService.importAll(request);
+        return ResponseEntity.ok(response);
+    }
+}

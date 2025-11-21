@@ -1,0 +1,111 @@
+package com.sse.client.component;
+
+//package com.example.nocodb.service;
+
+
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import com.sse.client.entity.ConnectionRequest;
+
+import java.util.HashMap;
+import java.util.Map;
+@Service
+public class NocoDbConnectorService {
+    private final RestTemplate restTemplate = new RestTemplate();
+//    public ResponseEntity<String> connectDatabase(ConnectionRequest request) {
+//        // Construct NocoDB API URL for adding a project
+////        String url = request.getNocodbUrl() + "/api/v1/db/meta/projects/";
+//    	
+//    	String url = request.getNocodbUrl().replaceAll("/+$", "") + "/api/v1/db/storage/projects";
+//    	
+//        // Prepare headers
+//        HttpHeaders headers = new HttpHeaders();
+//        headers.set("xc-token", request.getApiToken());
+//        headers.setContentType(MediaType.APPLICATION_JSON);
+//        // Prepare payload (NocoDB expects this JSON format)
+//        Map<String, Object> payload = new HashMap<>();
+//        payload.put("type", "database");
+//        payload.put("isMeta", false);
+//        payload.put("title", request.getDatabaseName() + "_project");
+//        payload.put("meta", Map.of(
+//                "dbType", request.getDbType(),
+//                "host", request.getHost(),
+//                "port", request.getPort(),
+//                "user", request.getUsername(),
+//                "password", request.getPassword(),
+//                "database", request.getDatabaseName()
+//        ));
+//        // Wrap entity
+//        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+//        // POST request to NocoDB
+//        return restTemplate.postForEntity(url, entity, String.class);
+//    }
+    
+//    private final RestTemplate restTemplate = new RestTemplate();
+
+//    public ResponseEntity<String> connectDatabase(ConnectionRequest request) {
+//        String url = request.getNocodbUrl().replaceAll("/+$", "") + "/api/v1/db/meta/projects";
+//
+//        HttpHeaders headers = new HttpHeaders();
+//        headers.set("xc-token", request.getApiToken());
+//        headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//        Map<String, Object> payload = new HashMap<>();
+//        payload.put("title", request.getDatabaseName() + "_project");
+//        payload.put("type", "database");
+//        payload.put("is_meta", false);  // CRITICAL: makes it appear in UI
+//
+//        Map<String, String> meta = new HashMap<>();
+//        meta.put("dbType", request.getDbType());
+//        meta.put("host", request.getHost());
+//        meta.put("port", request.getPort());
+//        meta.put("user", request.getUsername());
+//        meta.put("password", request.getPassword());
+//        meta.put("database", request.getDatabaseName());
+//
+//        payload.put("meta", meta);
+//
+//        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+//
+//        return restTemplate.postForEntity(url, entity, String.class);
+//    }
+// 
+
+
+      
+
+        public ResponseEntity<String> connectDatabase(ConnectionRequest request) {
+            String base = request.getNocodbUrl().replaceAll("/+$", "");
+            String url = base + "/api/v1/db/meta/projects";
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("xc-token", request.getApiToken());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            // --- CORRECT v1 PAYLOAD ---
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("title", request.getDatabaseName() + "_project");
+            payload.put("type", "database");
+
+            Map<String, Object> connection = new HashMap<>();
+            connection.put("host", request.getHost().trim());
+            connection.put("port", request.getPort());
+            connection.put("database", request.getDatabaseName());
+            connection.put("user", request.getUsername());
+            connection.put("password", request.getPassword());
+
+            Map<String, Object> config = new HashMap<>();
+            config.put("client", request.getDbType()); // "pg" for PostgreSQL
+            config.put("connection", connection);
+
+            payload.put("config", config);
+            // --- END PAYLOAD ---
+
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+            return restTemplate.postForEntity(url, entity, String.class);
+        }
+    
+    
+}

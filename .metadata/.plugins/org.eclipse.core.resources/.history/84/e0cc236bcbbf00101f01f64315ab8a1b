@@ -1,0 +1,218 @@
+//package com.sse.client.component;
+//
+//import java.sql.Connection;
+//import java.sql.DriverManager;
+//import java.sql.ResultSet;
+//import java.sql.ResultSetMetaData;
+//import java.sql.Statement;
+//import java.util.LinkedHashMap;
+//import java.util.Map;
+//
+//import org.springframework.http.HttpEntity;
+//import org.springframework.http.HttpHeaders;
+//import org.springframework.http.MediaType;
+//import org.springframework.stereotype.Service;
+//import org.springframework.web.client.RestTemplate;
+//
+//import com.sse.client.entity.ConnectionRequest;
+//import com.sse.client.entity.SyncRequest;
+
+
+//@Service
+//public class DataSyncService {
+//
+//    private final RestTemplate restTemplate = new RestTemplate();
+//
+//    public String syncData(SyncRequest request) {
+//        ConnectionRequest conn = request.getConnection();
+//
+//        String jdbcUrl = "jdbc:" + conn.getDbType() + "://" + conn.getHost() + ":" + conn.getPort() + "/" + conn.getDatabaseName();
+//
+//        try (Connection connection = DriverManager.getConnection(jdbcUrl, conn.getUsername(), conn.getPassword())) {
+//
+//            // 1️⃣ Fetch data from source DB
+//            String query = "SELECT * FROM " + request.getTableName();
+//            Statement stmt = connection.createStatement();
+//            ResultSet rs = stmt.executeQuery(query);
+//
+//            // 2️⃣ Prepare to push each record to NocoDB
+//            String nocoUrl = String.format("%s/api/v1/%s/%s",
+//                    conn.getNocodbUrl(), request.getNocodbProjectId(), request.getNocodbTableName());
+//
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.set("xc-token", conn.getApiToken());
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//            int count = 0;
+//
+//            while (rs.next()) {
+//                Map<String, Object> record = new LinkedHashMap<>();
+//                ResultSetMetaData metaData = rs.getMetaData();
+//
+//                for (int i = 1; i <= metaData.getColumnCount(); i++) {
+//                    record.put(metaData.getColumnName(i), rs.getObject(i));
+//                }
+//
+//                HttpEntity<Map<String, Object>> entity = new HttpEntity<>(record, headers);
+//                restTemplate.postForEntity(nocoUrl, entity, String.class);
+//                count++;
+//            }
+//
+//            return "✅ Synced " + count + " records to NocoDB table: " + request.getNocodbTableName();
+//
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//            return "❌ Sync failed: " + e.getMessage();
+//        }
+//    }
+//}
+
+package com.sse.client.component;
+
+import com.sse.client.entity.ConnectionRequest;
+import com.sse.client.entity.SyncRequest;
+
+
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.sql.*;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public class DataSyncService {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    public String syncData(SyncRequest request) {
+        ConnectionRequest conn = request.getConnection();
+        String jdbcUrl = String.format("jdbc:%s://%s:%s/%s",
+                conn.getDbType(), conn.getHost(), conn.getPort(), conn.getDatabaseName());
+
+        String nocoUrl = String.format("%s/api/v1/db/data/v1/%s/%s",
+                conn.getNocodbUrl().replaceAll("/+$", ""),
+                request.getNocodbProjectId(),
+                request.getNocodbTableName());
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("xc-token", conn.getApiToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        int successCount = 0;
+        int failCount = 0;
+        List<String> errors = new ArrayList<>();
+
+        try (Connection connection = DriverManager.getConnection(jdbcUrl, conn.getUsername(), conn.getPassword())) {
+            String query = "SELECT * FROM " + request.getTableName();
+            try (Statement stmt = connection.createStatement();
+                 ResultSet rs = stmt.executeQuery(query)) {
+
+                while (rs.next()) {
+                    Map<String, Object> record = new LinkedHashMap<>();
+                    ResultSetMetaData metaData = rs.getMetaData();
+
+                    for (int i = 1; i <= metaData.getColumnCount(); i++) {
+                        String columnName = metaData.getColumnName(i);
+                        int sqlType = metaData.getColumnType(i);
+                        String typeName = metaData.getColumnTypeName(i);
+
+                        // Skip system columns
+                        if (isSystemColumn(columnName)) {
+                            continue;
+                        }
+
+                        Object value = rs.getObject(i);
+                        Object safeValue = toJsonSafeValue(value, sqlType, typeName);
+                        record.put(columnName, safeValue);
+                    }
+
+                    HttpEntity<Map<String, Object>> entity = new HttpEntity<>(record, headers);
+                    try {
+                        restTemplate.postForEntity(nocoUrl, entity, String.class);
+                        successCount++;
+                    } catch (Exception e) {
+                        failCount++;
+                        String error = "Row failed: " + e.getMessage();
+                        errors.add(error);
+                        System.err.println(error);
+                        System.err.println("  Record: " + record);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            String msg = "Database connection/query failed: " + e.getMessage();
+            errors.add(msg);
+            e.printStackTrace();
+            return "Sync failed: " + msg;
+        }
+
+        String summary = String.format("Synced %d records, %d failed", successCount, failCount);
+        if (!errors.isEmpty()) {
+            summary += " | Errors: " + String.join("; ", errors.subList(0, Math.min(3, errors.size())));
+        }
+        return summary;
+    }
+
+    private boolean isSystemColumn(String columnName) {
+        return columnName == null ||
+               columnName.startsWith("pg_") ||
+               columnName.equals("xmin") ||
+               columnName.equals("xmax") ||
+               columnName.equals("ctid") ||
+               columnName.equals("tableoid") ||
+               columnName.equals("cmin") ||
+               columnName.equals("cmax");
+    }
+
+    private Object toJsonSafeValue(Object value, int sqlType, String typeName) {
+        if (value == null) return null;
+
+        // 1. PostgreSQL PGobject (JSON, JSONB, etc.)
+        if (value instanceof PGobject pgObj) {
+            return pgObj.getValue();
+        }
+
+        // 2. Arrays (_text, _int4, etc.)
+        if (value instanceof Array sqlArray) {
+            try {
+                Object[] array = (Object[]) sqlArray.getArray();
+                return Arrays.stream(array)
+                        .map(obj -> toJsonSafeValue(obj, sqlType, typeName))
+                        .collect(Collectors.toList());
+            } catch (SQLException e) {
+                return "ARRAY_PARSE_ERROR";
+            }
+        }
+
+        // 3. UUID
+        if (value instanceof UUID) {
+            return value.toString();
+        }
+
+        // 4. Dates & Timestamps
+        if (value instanceof Timestamp ts) {
+            return ts.toString(); // ISO 8601
+        }
+        if (value instanceof java.sql.Date d) {
+            return d.toString();
+        }
+        if (value instanceof Time t) {
+            return t.toString();
+        }
+
+        // 5. Binary (bytea)
+        if (value instanceof byte[] bytes) {
+            return Base64.getEncoder().encodeToString(bytes); // or use hex
+        }
+
+        // 6. Primitive wrappers
+        if (value instanceof Number || value instanceof Boolean) {
+            return value;
+        }
+
+        // 7. Fallback: toString()
+        return value.toString();
+    }
+}

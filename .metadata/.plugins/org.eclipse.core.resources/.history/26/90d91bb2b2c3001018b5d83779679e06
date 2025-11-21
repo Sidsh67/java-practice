@@ -1,0 +1,103 @@
+package com.sse.client.controller;
+
+
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.sse.client.component.DataSyncService;
+import com.sse.client.component.NocoDBService1;
+import com.sse.client.component.NocoDbConnectorService;
+import com.sse.client.entity.ConnectionRequest;
+import com.sse.client.entity.ConnectionRequest1;
+import com.sse.client.entity.ImportAllRequest;
+import com.sse.client.entity.ImportAllTablesRequest;
+import com.sse.client.entity.ImportAllTablesResponse;
+
+@RestController
+@RequestMapping("/api/nocodb")
+public class NocoDbConnectorController {
+
+    private final NocoDbConnectorService connectorService;
+
+    private final DataSyncService syncService;
+    
+    public NocoDbConnectorController(NocoDbConnectorService connectorService) {
+        this.connectorService = connectorService;
+		this.syncService = new DataSyncService();
+    }
+
+    @PostMapping("/connect")
+    public ResponseEntity<String> connectToNocoDb(@RequestBody ConnectionRequest1 request) {
+        return connectorService.connectDatabase(request);
+    }
+//    
+    @PostMapping("/connect1")
+    public ResponseEntity<String> connectToNocoDb1(@RequestBody ConnectionRequest request) throws JsonMappingException, JsonProcessingException {
+        return connectorService.connectAndImportAllTables(request);
+    }
+    
+    @PostMapping("/import-all")
+    public ResponseEntity<?> importAll(@RequestBody ConnectionRequest request) {
+        try {
+            return ResponseEntity.ok(connectorService.importAllTables(request));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of(
+                "error", true,
+                "message", e.getMessage()
+            ));
+        }
+    }
+    
+    @PostMapping("/import-all1")
+    public ResponseEntity<?> importAll1(@RequestBody ConnectionRequest request) {
+        try {
+            return ResponseEntity.ok(connectorService.importAllTablesFinal(request));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of(
+                "error", true,
+                "message", e.getMessage()
+            ));
+        }
+    }
+    
+//    @PostMapping("/sync1")
+//    public String sync(@RequestBody SyncRequest request) {
+//        return syncService.syncAllTables(request);
+//    }
+
+//    @PostMapping("/sync")
+//    public String syncDatabase(@RequestBody SyncRequest request) {
+//        // Just forward the request to service and return the result
+//        return syncService.syncAllTables(request);
+//    }
+
+
+//    @PostMapping("/bases/{baseId}/import-existing-source")
+//    public ResponseEntity<String> importExistingSource(
+//            @PathVariable String baseId,
+//            @RequestBody ImportSourceRequest request) {
+//        return connectorService.linkAndImportTables(
+//            request.getNocodbUrl(),
+//            request.getApiToken(),
+//            baseId,
+//            request.getSourceId()
+//        );
+//    }
+
+    @Autowired
+    private NocoDBService1 service;
+
+    @PostMapping("/create-connection")
+    public String createConnection() {
+        return service.createPostgresConnection();
+
+}
+}

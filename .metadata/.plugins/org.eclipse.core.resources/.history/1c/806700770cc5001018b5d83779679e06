@@ -1,0 +1,184 @@
+package com.sse.client.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.sse.client.component.NocoDbNewService;
+import com.sse.client.entity.BaseRequest;
+import com.sse.client.entity.CreateIntegrationRequest;
+import com.sse.client.entity.CreateProjectRequest;
+import com.sse.client.entity.TestConnectionRequest1;
+
+@RestController
+@RequestMapping("/new/api")
+public class NocoDbNewController {
+
+    @Autowired
+    private NocoDbNewService nocoDBService;
+
+    // --------------------------------------------------------------------
+    @Operation(
+            summary = "Create a new NocoDB Project(Base)",
+            description = "Creates a NocoDB project using the user API token.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "Project created successfully",
+                            content = @Content(
+                                    schema = @Schema(implementation = String.class),
+                                    examples = @ExampleObject(
+                                            value = "{ \"id\": \"project12345\" }"
+                                    )
+                            )
+                    )
+            }
+    )
+
+//    	curl --location 'http://localhost:8085/new/api/create-project' \
+//    	--header 'Content-Type: application/json' \
+//    	--header 'xc-auth: RPh9yQX27NibBsbPIxlviFJEHrtijdwF_X2dz2pZ' \
+//    	--data '{
+//    	  "title": "Beta",
+//    	  "meta": {
+//    	    "iconColor": "#FCBE3A"
+//    	  }
+//    	}'
+    
+    @PostMapping("/create-project")
+    public ResponseEntity<?> createProject(
+            @Parameter(description = "NocoDB auth token", required = true)
+            @RequestHeader("api-token") String token,
+
+            @RequestBody CreateProjectRequest request
+    ) {
+        String result = nocoDBService.createProject(token, request);
+        return ResponseEntity.ok(result);
+    }
+
+    // --------------------------------------------------------------------
+    @Operation(
+            summary = "Test database connection",
+            description = "Tests a MySQL/PostgreSQL connection through NocoDB.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "Connection test result"
+                    )
+            }
+    )
+    
+//    curl --location 'http://localhost:8085/new/api/test-connection' \
+//    --header 'Content-Type: application/json' \
+//    --header 'xc-auth: RPh9yQX27NibBsbPIxlviFJEHrtijdwF_X2dz2pZ' \
+//    --data '{
+//      "client": "pg",
+//      "connection": {
+//        "host": "172.31.252.101",
+//        "port": "5432",
+//        "user": "postgres",
+//        "password": "password",
+//        "database": "test123"
+//      },
+//      "searchPath": ["public"]
+//    }'
+    @PostMapping("/test-connection")
+    public ResponseEntity<?> testConnection(
+            @Parameter(description = "NocoDB auth token", required = true)
+            @RequestHeader("jwt-token") String token,
+
+            @RequestBody TestConnectionRequest1 request
+    ) {
+        String response = nocoDBService.testConnection(request, token);
+        return ResponseEntity.ok(response);
+    }
+
+    // --------------------------------------------------------------------
+    @Operation(
+            summary = "Create a database integration",
+            description = "Creates an integration (MySQL / PostgreSQL) in NocoDB."
+    )
+//    curl --location 'http://localhost:8085/new/api/create-integration' \
+//    --header 'Content-Type: application/json' \
+//    --data '{
+//      "nocodbUrl": "http://172.31.252.101:9080",
+//      "apiToken": "RPh9yQX27NibBsbPIxlviFJEHrtijdwF_X2dz2pZ",
+//
+//      "title": "test1",
+//      "type": "database",
+//      "sub_type": "pg",
+//      "is_private": false,
+//
+//      "config": {
+//        "client": "pg",
+//        "connection": {
+//          "host": "172.31.252.101",
+//          "port": "5432",
+//          "user": "postgres",
+//          "password": "password",
+//          "database": "test123"
+//        },
+//        "searchPath": ["public"]
+//      }
+//    }'
+    @PostMapping("/create-integration")
+    public ResponseEntity<?> createIntegration(
+            @RequestBody CreateIntegrationRequest request
+    ) {
+        return ResponseEntity.ok(nocoDBService.createIntegration(request));
+    }
+
+    // --------------------------------------------------------------------
+    @Operation(
+            summary = "Add Base (data source) to a NocoDB project",
+            description = "Adds a DB source to a project using integration ID.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "Base added successfully"
+                    )
+            }
+    )
+    
+//    curl --location 'http://localhost:8085/new/api/nocodb/project/pu8ew9l7f78ydgm/bases' \
+//    --header 'Content-Type: application/json' \
+//    --header 'xc-auth: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InByYXNoYW50LnNoYXJtYUBpbjJpdHRlY2guY29tIiwiaWQiOiJ1c3kyYnlwZWExZnZnZW41Iiwicm9sZXMiOnsib3JnLWxldmVsLWNyZWF0b3IiOnRydWV9LCJ0b2tlbl92ZXJzaW9uIjoiYzNiMTkzNTgxMmYyOGE1ZjZiMDliMzYxMTE3Y2M1MjZmNzkzMjdiNzg2N2Y3ZmI3YzUxZmM1ZDAzYmMyMWI0YjQwZjEzN2JlNzkyMzIxOTYiLCJpYXQiOjE3NjM0NTMyMjMsImV4cCI6MTc2MzQ4OTIyM30.DAo-h2bxWWdxahDeO2VsDOj6jKAO4qDLGxBFtteWPWU' \
+//    --data '{
+//        "fk_integration_id": "integ6xy0zesh212m",
+//        "alias": "beta",
+//        "type": "pg",
+//        "config": {
+//            "client": "pg",
+//            "connection": {
+//                "database": "test123"
+//            },
+//            "searchPath": ["public"]
+//        },
+//        "inflection_column": "none",
+//        "inflection_table": "none",
+//        "is_schema_readonly": true,
+//        "is_data_readonly": false
+//    }'
+    @PostMapping("/nocodb/project/{projectId}/bases")
+    public String addBaseToProject(
+            @Parameter(description = "Project ID", required = true)
+            @PathVariable String projectId,
+
+            @Parameter(description = "NocoDB auth token", required = true)
+            @RequestHeader("xc-auth") String xcAuth,
+
+            @RequestBody BaseRequest request
+    ) {
+        return nocoDBService.addBaseToProject(projectId, xcAuth, request);
+    }
+
+}
+

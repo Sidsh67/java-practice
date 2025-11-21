@@ -1,0 +1,305 @@
+package com.sse.client.component;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+//package com.example.nocodb.service;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestTemplate;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sse.client.entity.ConnectionRequest;
+import com.sse.client.entity.ConnectionRequest1;
+@Service
+public class NocoDbConnectorService {
+    private final RestTemplate restTemplate = new RestTemplate();
+    
+    private static final Logger log = LoggerFactory.getLogger(NocoDbConnectorService.class);
+
+//    public ResponseEntity<String> connectDatabase(ConnectionRequest request) {
+//        // Construct NocoDB API URL for adding a project
+////        String url = request.getNocodbUrl() + "/api/v1/db/meta/projects/";
+//    	
+//    	String url = request.getNocodbUrl().replaceAll("/+$", "") + "/api/v1/db/storage/projects";
+//    	
+//        // Prepare headers
+//        HttpHeaders headers = new HttpHeaders();
+//        headers.set("xc-token", request.getApiToken());
+//        headers.setContentType(MediaType.APPLICATION_JSON);
+//        // Prepare payload (NocoDB expects this JSON format)
+//        Map<String, Object> payload = new HashMap<>();
+//        payload.put("type", "database");
+//        payload.put("isMeta", false);
+//        payload.put("title", request.getDatabaseName() + "_project");
+//        payload.put("meta", Map.of(
+//                "dbType", request.getDbType(),
+//                "host", request.getHost(),
+//                "port", request.getPort(),
+//                "user", request.getUsername(),
+//                "password", request.getPassword(),
+//                "database", request.getDatabaseName()
+//        ));
+//        // Wrap entity
+//        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+//        // POST request to NocoDB
+//        return restTemplate.postForEntity(url, entity, String.class);
+//    }
+    
+//    private final RestTemplate restTemplate = new RestTemplate();
+
+//    public ResponseEntity<String> connectDatabase(ConnectionRequest request) {
+//        String url = request.getNocodbUrl().replaceAll("/+$", "") + "/api/v1/db/meta/projects";
+//
+//        HttpHeaders headers = new HttpHeaders();
+//        headers.set("xc-token", request.getApiToken());
+//        headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//        Map<String, Object> payload = new HashMap<>();
+//        payload.put("title", request.getDatabaseName() + "_project");
+//        payload.put("type", "database");
+//        payload.put("is_meta", false);  // CRITICAL: makes it appear in UI
+//
+//        Map<String, String> meta = new HashMap<>();
+//        meta.put("dbType", request.getDbType());
+//        meta.put("host", request.getHost());
+//        meta.put("port", request.getPort());
+//        meta.put("user", request.getUsername());
+//        meta.put("password", request.getPassword());
+//        meta.put("database", request.getDatabaseName());
+//
+//        payload.put("meta", meta);
+//
+//        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+//
+//        return restTemplate.postForEntity(url, entity, String.class);
+//    }
+// 
+
+
+      
+
+        public ResponseEntity<String> connectDatabase(ConnectionRequest1 request) {
+            String base = request.getNocodbUrl().replaceAll("/+$", "");
+            String url = base + "/api/v1/db/meta/projects";
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("xc-token", request.getApiToken());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            // --- CORRECT v1 PAYLOAD ---
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("title", request.getDatabaseName() + "_project");
+            payload.put("type", "database");
+
+            Map<String, Object> connection = new HashMap<>();
+            connection.put("host", request.getHost().trim());
+            connection.put("port", request.getPort());
+            connection.put("database", request.getDatabaseName());
+            connection.put("user", request.getUsername());
+            connection.put("password", request.getPassword());
+
+            Map<String, Object> config = new HashMap<>();
+            config.put("client", request.getDbType()); // "pg" for PostgreSQL
+            config.put("connection", connection);
+
+            payload.put("config", config);
+            // --- END PAYLOAD ---
+
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+            return restTemplate.postForEntity(url, entity, String.class);
+        }
+        
+        public ResponseEntity<String> connectAndImportAllTables(ConnectionRequest request) throws JsonProcessingException {
+            log.info("===== NocoDB V2 External DB Connection + Auto Import START =====");
+
+            if (request.getNocodbUrl() == null || request.getNocodbUrl().isEmpty()) {
+                return ResponseEntity.badRequest().body("nocodbUrl must not be null or empty");
+            }
+
+            String base = request.getNocodbUrl().replaceAll("/+$", "");
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("xc-token", request.getApiToken());
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            ObjectMapper mapper = new ObjectMapper();
+
+            try {
+                // STEP 1: Check existing integrations
+                String listUrl = base + "/api/v2/meta/integrations?type=database";
+                ResponseEntity<String> listResp = restTemplate.exchange(
+                        listUrl, HttpMethod.GET, new HttpEntity<>(headers), String.class);
+
+                JsonNode dbList = mapper.readTree(listResp.getBody()).path("list");
+
+                String integrationId = null;
+                for (JsonNode x : dbList) {
+                    if (x.path("title").asText().equals(request.getTitle())) {
+                        integrationId = x.path("id").asText();
+                        log.info("Integration exists: {}", integrationId);
+                    }
+                }
+
+                // STEP 2: Create if not exists
+                if (integrationId == null) {
+                    String url = base + "/api/v2/meta/integrations";
+
+                    Map<String,Object> conn = Map.of(
+                            "host", request.getConfig().getConnection().getHost(),
+                            "port", request.getConfig().getConnection().getPort(),
+                            "user", request.getConfig().getConnection().getUser(),
+                            "password", request.getConfig().getConnection().getPassword(),
+                            "database", request.getConfig().getConnection().getDatabase()
+                    );
+
+                    Map<String,Object> cfg = Map.of(
+                            "client", "pg",
+                            "connection", conn,
+                            "searchPath", request.getConfig().getSearchPath()
+                    );
+
+                    Map<String,Object> payload = new HashMap<>();
+                    payload.put("title", request.getTitle());
+                    payload.put("type", "database");
+                    payload.put("sub_type", "pg");
+                    payload.put("config", cfg);
+
+                    ResponseEntity<String> resp =
+                            restTemplate.postForEntity(url, new HttpEntity<>(payload, headers), String.class);
+
+                    JsonNode created = mapper.readTree(resp.getBody());
+                    integrationId = created.path("id").asText();
+                    log.info("Created new integration: {}", integrationId);
+                }
+
+                // STEP 3: Create PROJECT → Auto imports ALL tables
+                String projectUrl = base + "/api/v2/meta/projects";
+
+                Map<String,Object> projectPayload = Map.of(
+                        "integration_id", integrationId,
+                        "title", request.getTitle() + "_project"
+                );
+
+                ResponseEntity<String> projResp =
+                        restTemplate.postForEntity(projectUrl,
+                                new HttpEntity<>(projectPayload, headers),
+                                String.class);
+
+                return ResponseEntity.ok("Integration + Project created. Tables auto-imported.\n" +
+                        "Integration ID: " + integrationId + "\nProject: " + projResp.getBody());
+
+            } catch (Exception e) {
+                log.error("Error", e);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                        .body("Error: " + e.getMessage());
+            }
+        }
+
+
+
+
+
+//        public ResponseEntity<String> importAllTables(String nocodbUrl, String apiToken, String baseId) {
+//            String base = nocodbUrl.replaceAll("/+$", "");
+//            String url = base + "/api/v1/db/meta/projects/" + baseId + "/import-db";
+//
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.set("xc-token", apiToken);
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//            // Empty body works — triggers full import
+//            HttpEntity<String> entity = new HttpEntity<>("{}", headers);
+//
+//            try {
+//                ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
+//                return response;
+//            } catch (HttpClientErrorException | HttpServerErrorException ex) {
+//                return ResponseEntity.status(ex.getStatusCode()).body(ex.getResponseBodyAsString());
+//            }
+//        }
+
+     
+        // Step 1: Link existing source to base
+//        public boolean linkSourceToBase(String nocodbUrl, String apiToken, String baseId, String sourceId) {
+//            String url = nocodbUrl.replaceAll("/+$", "") + "/api/v1/db/meta/projects/" + baseId + "/sources";
+//
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.set("xc-token", apiToken);
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//            String payload = String.format("{\"source_id\":\"%s\"}", sourceId);
+//            HttpEntity<String> entity = new HttpEntity<>(payload, headers);
+//
+//            try {
+//                restTemplate.postForEntity(url, entity, String.class);
+//                return true;
+//            } catch (HttpClientErrorException | HttpServerErrorException ex) {
+//                System.err.println("⚠️ Source may already be linked: " + ex.getMessage());
+//                return false;
+//            }
+//        }
+//
+//        // Step 2: Import tables from linked source
+//        public ResponseEntity<String> importAllTables(String nocodbUrl, String apiToken, String baseId) {
+//            String base = nocodbUrl.replaceAll("/+$", "");
+//            String url = base + "/api/v1/db/meta/projects/" + baseId + "/import/tables";
+//
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.set("xc-token", apiToken);
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//            HttpEntity<String> entity = new HttpEntity<>("{}", headers);
+//
+//            try {
+//                ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
+//                System.out.println("✅ Tables imported successfully");
+//                return response;
+//            } catch (HttpClientErrorException | HttpServerErrorException ex) {
+//                return ResponseEntity.status(ex.getStatusCode()).body(ex.getResponseBodyAsString());
+//            }
+//        }
+//
+//        // Step 3: List all tables/columns
+//        public ResponseEntity<String> listTables(String nocodbUrl, String apiToken, String baseId) {
+//            String url = nocodbUrl.replaceAll("/+$", "") + "/api/v1/db/meta/projects/" + baseId + "/tables";
+//
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.set("xc-token", apiToken);
+//
+//            HttpEntity<Void> entity = new HttpEntity<>(headers);
+//
+//            try {
+//                return restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
+//            } catch (HttpClientErrorException | HttpServerErrorException ex) {
+//                return ResponseEntity.status(ex.getStatusCode()).body(ex.getResponseBodyAsString());
+//            }
+//        }
+//
+//        // Unified method for linking existing source and importing tables
+//        public ResponseEntity<String> linkAndImportTables(String nocodbUrl, String apiToken, String baseId, String sourceId) {
+//            boolean linked = linkSourceToBase(nocodbUrl, apiToken, baseId, sourceId);
+//            if (!linked) {
+//                System.out.println("⚠️ Proceeding even if source was already linked...");
+//            }
+//
+//            ResponseEntity<String> importResp = importAllTables(nocodbUrl, apiToken, baseId);
+//            if (!importResp.getStatusCode().is2xxSuccessful()) {
+//                return importResp;
+//            }
+//
+//            return listTables(nocodbUrl, apiToken, baseId);
+//        }
+    
+    
+}

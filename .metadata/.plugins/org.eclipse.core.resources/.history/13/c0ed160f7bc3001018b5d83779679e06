@@ -1,0 +1,5 @@
+package com.sse.client.mdel;
+
+public record NocoDbResponse() {
+
+}

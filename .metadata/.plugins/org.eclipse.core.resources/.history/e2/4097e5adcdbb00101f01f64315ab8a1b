@@ -1,0 +1,15 @@
+package com.sse.client.entity;
+
+import java.time.LocalDateTime;
+
+import jakarta.persistence.Id;
+import lombok.Data;
+
+@Data
+public class TimeRecord {
+
+	  @Id
+	    private Long id;
+	    private LocalDateTime now;
+	
+}

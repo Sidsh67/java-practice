@@ -1,0 +1,51 @@
+package com.sse.client.component;
+package com.sse.client.component;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import okhttp3.*;
+import org.springframework.stereotype.Service;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+
+@Service
+public class NocoDBService {
+
+    private final OkHttpClient client = new OkHttpClient();
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    private static final String BASE_URL = "http://localhost:9080"; // NocoDB URL
+    private static final String ADMIN_API_TOKEN = "YOUR_ADMIN_API_TOKEN"; // Replace with your NocoDB token
+
+    public String createProject(NocoDBRequest request) throws IOException {
+
+        Map<String, Object> body = new HashMap<>();
+        body.put("name", request.getProjectName());
+        body.put("dbType", "pg"); // PostgreSQL
+        body.put("dbHost", request.getDbHost());
+        body.put("dbPort", request.getDbPort());
+        body.put("dbName", request.getDbName());
+        body.put("dbUser", request.getDbUser());
+        body.put("dbPassword", request.getDbPassword());
+        body.put("dbSchema", request.getDbSchema());
+
+        RequestBody requestBody = RequestBody.create(
+                mapper.writeValueAsString(body),
+                MediaType.parse("application/json")
+        );
+
+        Request httpRequest = new Request.Builder()
+                .url(BASE_URL + "/api/v1/projects")
+                .header("xc-token", ADMIN_API_TOKEN)
+                .post(requestBody)
+                .build();
+
+        try (Response response = client.newCall(httpRequest).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("Failed to create project: " + response.body().string());
+            }
+            return response.body().string();
+        }
+    }
+}

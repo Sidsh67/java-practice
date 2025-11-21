@@ -1,0 +1,51 @@
+package com.sse.client.component;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
+
+import com.sse.client.entity.BaseRequest;
+import com.sse.client.entity.LoginRequest;
+import com.sse.client.entity.LoginResponse;
+
+@Service
+public class NocoDBTokenservice {
+
+    @Autowired
+    private WebClient webClient;
+
+    private final String baseUrl = "http://172.31.252.101:9080";
+
+    // 🔹 LOGIN → GET TOKEN
+    public String login(LoginRequest request) {
+        return webClient.post()
+                .uri(baseUrl + "/api/v1/auth/user/signin")
+                .bodyValue(request)
+                .retrieve()
+                .bodyToMono(LoginResponse.class)
+                .map(LoginResponse::getToken)
+                .block();
+    }
+
+    // 🔹 ADD BASE TO PROJECT
+    public String addBase(String token, String projectId, BaseRequest request) {
+        return webClient.post()
+                .uri(baseUrl + "/api/v1/db/meta/projects/" + projectId + "/bases/")
+                .header("xc-token", token)   // ✔ Correct header
+                .header("xc-gui", "true")
+                .bodyValue(request)
+                .retrieve()
+                .bodyToMono(String.class)
+                .block();
+    }
+
+    // 🔹 GET ALL PROJECTS
+    public String getAllProjects(String token) {
+        return webClient.get()
+                .uri(baseUrl + "/api/v2/meta/projects")
+                .header("xc-token", token) // ✔ use token from login
+                .retrieve()
+                .bodyToMono(String.class)
+                .block();
+    }
+}

@@ -1,0 +1,39 @@
+package com.sse.client.controller;
+//
+//package com.sse.client.controller;
+
+
+import com.example.component.NocoDBService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/nocodb")
+public class PostgresController {
+
+    private final NocoDBService nocodbService;
+
+    public PostgresController(NocoDBService nocodbService) {
+        this.nocodbService = nocodbService;
+    }
+
+    @PostMapping("/create-project")
+    public ResponseEntity<String> createProject(@RequestParam String nocodbHost,
+                                                @RequestParam String apiToken,
+                                                @RequestParam String projectName,
+                                                @RequestParam String dbHost,
+                                                @RequestParam int dbPort,
+                                                @RequestParam String dbName,
+                                                @RequestParam String dbUsername,
+                                                @RequestParam String dbPassword,
+                                                @RequestParam String schema) {
+        try {
+            String result = nocodbService.createProject(nocodbHost, apiToken, projectName,
+                    dbHost, dbPort, dbName, dbUsername, dbPassword, schema);
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Failed to create project: " + e.getMessage());
+        }
+    }
+}
+

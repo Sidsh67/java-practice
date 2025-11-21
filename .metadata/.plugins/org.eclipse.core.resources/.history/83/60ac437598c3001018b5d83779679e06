@@ -1,0 +1,98 @@
+import java.util.HashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sse.client.entity.ImportAllTablesRequest;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class NocoDBImportService {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    public String importAll(ImportAllTablesRequest request) {
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("xc-token", request.getApiToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        String base = request.getNocodbUrl().replaceAll("/+$", "");
+        StringBuilder sb = new StringBuilder();
+
+        // 1️⃣ CREATE INTEGRATION
+        Map<String, Object> integrationBody = new HashMap<>();
+        integrationBody.put("title", request.getTitle());
+        integrationBody.put("type", "database");
+        integrationBody.put("sub_type", "pg");
+        integrationBody.put("config", request.getConfig());
+
+        Map<String, Object> integration = post(
+                base + "/api/v1/db/meta/integrations",
+                new HttpEntity<>(integrationBody, headers)
+        );
+
+        String integrationId = (String) integration.get("id");
+        sb.append("Integration Created: ").append(integrationId).append("\n");
+
+        // 2️⃣ CREATE PROJECT
+        Map<String, Object> projectBody = new HashMap<>();
+        projectBody.put("title", request.getTitle() + "_project");
+
+        Map<String, Object> project = post(
+                base + "/api/v1/db/meta/projects",
+                new HttpEntity<>(projectBody, headers)
+        );
+
+        String projectId = (String) project.get("id");
+        sb.append("Project Created: ").append(projectId).append("\n");
+
+        // 3️⃣ ADD BASE
+        Map<String, Object> baseBody = new HashMap<>();
+        baseBody.put("integrationId", integrationId);
+
+        Map<String, Object> baseResponse = post(
+                base + "/api/v1/db/meta/projects/" + projectId,
+                new HttpEntity<>(baseBody, headers)
+        );
+
+        sb.append("Base Added: ").append(toJson(baseResponse)).append("\n");
+
+        // 4️⃣ TRIGGER IMPORT OF ALL TABLES
+        Map<String, Object> importResp = post(
+                base + "/api/v1/db/meta/projects/" + projectId + "/import",
+                new HttpEntity<>(new HashMap<>(), headers)
+        );
+
+        sb.append("Import Triggered: ").append(toJson(importResp)).append("\n");
+
+        return sb.toString();
+    }
+
+    private Map<String, Object> post(String url, HttpEntity<?> entity) {
+        ResponseEntity<Map> response =
+                restTemplate.exchange(url, HttpMethod.POST, entity, Map.class);
+
+        if (!response.getStatusCode().is2xxSuccessful()) {
+            throw new RuntimeException("Failed API call: " + url + " — " + response.getBody());
+        }
+        return response.getBody();
+    }
+
+    private String toJson(Map<String, Object> map) {
+        try {
+            return new ObjectMapper().writeValueAsString(map);
+        } catch (Exception e) {
+            return map.toString();
+        }
+    }
+}

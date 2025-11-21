@@ -1,0 +1,25 @@
+package com.sse.client.entity;
+
+@Data
+public class BaseRequest {
+    private String fk_integration_id;
+    private String alias;
+    private String type;
+    private Config config;
+    private String inflection_column;
+    private String inflection_table;
+    private boolean is_schema_readonly;
+    private boolean is_data_readonly;
+
+    @Data
+    public static class Config {
+        private String client;
+        private Connection connection;
+        private List<String> searchPath;
+
+        @Data
+        public static class Connection {
+            private String database;
+        }
+    }
+}

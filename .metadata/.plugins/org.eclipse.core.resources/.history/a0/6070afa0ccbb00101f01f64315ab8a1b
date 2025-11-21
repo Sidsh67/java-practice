@@ -1,0 +1,9 @@
+package com.sse.client.entity;
+
+public class TimeRecord {
+
+	  @Id
+	    private Long id;
+	    private LocalDateTime now;
+	
+}

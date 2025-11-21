@@ -1,0 +1,24 @@
+//package com.sse.client.entity;
+//
+//import java.util.List;
+//import java.util.Map;
+//
+//import lombok.Data;
+//
+//@Data
+//public class TestConnectionRequest1 {
+//    private String client;
+//    
+////    private Map<String, Object> connection;
+//    
+//    public Map<Connection, Object> getConnection;
+//    private List<String> searchPath;
+//}
+//
+//class Connection{
+//	private String host;
+//    private String port;
+//    private String username;
+//    private String password;
+//    private String database;
+//}

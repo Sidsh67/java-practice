@@ -1,0 +1,40 @@
+package com.sse.client.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.sse.client.component.NocoDBTokenservice;
+import com.sse.client.entity.BaseRequest;
+import com.sse.client.entity.LoginRequest;
+
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/nocodb/token")
+@RequiredArgsConstructor
+public class NocoDBTokenController {
+
+	@Autowired
+    private NocoDBTokenservice service;
+
+    // ✔ LOGIN → GET TOKEN
+    @PostMapping("/login")
+    public String login(@RequestBody LoginRequest request) {
+        return service.login(request);
+    }
+
+    // ✔ ADD BASE
+    @PostMapping("/project/{projectId}/bases")
+    public String addBase(
+            @PathVariable String projectId,
+            @RequestHeader("xc-auth") String token,
+            @RequestBody BaseRequest request
+    ) {
+        return service.addBase(token, projectId, request);
+    }
+}

@@ -1,0 +1,67 @@
+package com.sse.client.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.sse.client.component.NocoDBTokenservice;
+import com.sse.client.entity.BaseRequest;
+import com.sse.client.entity.LoginRequest;
+import com.sse.client.entity.TokenCreateRequest;
+import com.sse.client.entity.TokenCreateResponse;
+
+@RestController
+@RequestMapping("/nocodb/token")
+public class NocoDBTokenController {
+
+    @Autowired
+    private NocoDBTokenservice service;
+
+    // ✔ LOGIN → RETURN TOKEN
+    @PostMapping("/login/jwt-token")
+    public String login(@RequestBody LoginRequest request) {
+        return service.login(request);
+    }
+
+    // ✔ ADD BASE TO PROJECT
+    @PostMapping("/project/{projectId}/bases")
+    public String addBase(
+            @PathVariable String projectId,
+            @RequestHeader("xc-token") String token,
+            @RequestBody BaseRequest request
+    ) {
+        return service.addBase(token, projectId, request);
+    }
+
+    // ✔ GET ALL PROJECTS
+    @GetMapping("/projects")
+    public String getAllProjects(@RequestHeader("xc-token") String token) {
+        return service.getAllProjects(token);
+    }
+    
+    @PostMapping("/generate-api-token")
+    public ResponseEntity<TokenCreateResponse> generateToken(
+            @RequestHeader("jwt-token") String xcAuth,
+            @RequestBody TokenCreateRequest request) {
+
+        TokenCreateResponse response = service.createApiToken(xcAuth, request);
+        return ResponseEntity.ok(response);
+    }
+    
+    @DeleteMapping("/token/{tokenId}")
+    public ResponseEntity<String> deleteToken(
+            @RequestHeader("xc-auth") String xcAuth,
+            @PathVariable("tokenId") Integer tokenId) {
+
+    	service.deleteToken(xcAuth, tokenId);
+        return ResponseEntity.ok("Token deleted successfully");
+    }
+    
+}

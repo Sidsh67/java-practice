@@ -1,0 +1,17 @@
+package com.sse.client.config;
+
+@Configuration
+public class NocoDbFeignConfig {
+
+    @Value("${nocodb.api.token}")
+    private String token;
+
+    @Bean
+    public RequestInterceptor requestInterceptor() {
+        return requestTemplate -> {
+            requestTemplate.header("Content-Type", "application/json");
+            requestTemplate.header("Accept", "application/json");
+            requestTemplate.header("xc-token", token); // Remove if not needed
+        };
+    }
+}

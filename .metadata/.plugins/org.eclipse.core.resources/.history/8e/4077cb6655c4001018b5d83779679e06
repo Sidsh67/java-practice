@@ -1,0 +1,11 @@
+package com.sse.client.entity;
+
+package com.sse.client.dto;
+
+import lombok.Data;
+
+@Data
+public class LoginRequest {
+    private String email;
+    private String password;
+}

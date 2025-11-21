@@ -1,0 +1,80 @@
+package com.sse.client.component;
+
+import okhttp3.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.*;
+
+import org.springframework.web.bind.annotation.RequestBody;
+
+public class NocoDBUploaderOkHttp {
+
+    private static final String API_TOKEN = "YOUR_API_TOKEN";
+    private static final String BASE_URL = "http://172.31.252.101:9080/api/v2";
+//    private static final String BASE_ID = "e26f181c-2ac1-4342-ba7a-334774d184da";
+
+    private static final String TABLE_ID = "myyo1a3nwpnaqgf";
+    private static final String FILE_PATH = "./photo.png";
+
+    public static void main(String[] args) throws IOException {
+        OkHttpClient client = new OkHttpClient();
+        ObjectMapper mapper = new ObjectMapper();
+
+        // Step 1: Upload file
+        File file = new File(FILE_PATH);
+        String mimeType = okhttp3.internal.http.HttpDate.format(new Date()); // fallback if type is unknown
+
+        RequestBody fileBody = RequestBody.create(file, MediaType.parse(Files.probeContentType(file.toPath())));
+        MultipartBody multipartBody = new MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", file.getName(), fileBody)
+                .build();
+
+        Request uploadRequest = new Request.Builder()
+                .url(BASE_URL + "/api/v2/storage/upload")
+                .header("xc-token", API_TOKEN)
+                .post(multipartBody)
+                .build();
+
+        System.out.println("Uploading file...");
+        try (Response response = client.newCall(uploadRequest).execute()) {
+            if (!response.isSuccessful()) {
+                System.err.println("Upload failed: " + response.body().string());
+                return;
+            }
+
+            String uploadResponseStr = response.body().string();
+            System.out.println("Upload response: " + uploadResponseStr);
+
+            // Step 2: Create record
+            List<Object> fileData = mapper.readValue(uploadResponseStr, List.class);
+            Map<String, Object> record = new HashMap<>();
+            record.put("Title", "New Name");
+            record.put("file", fileData); // field name in your NocoDB table
+
+            RequestBody recordBody = RequestBody.create(
+                    mapper.writeValueAsString(record),
+                    MediaType.parse("application/json")
+            );
+
+            Request recordRequest = new Request.Builder()
+                    .url(BASE_URL + "/api/v2/tables/" + TABLE_ID + "/records")
+                    .header("xc-token", API_TOKEN)
+                    .header("Content-Type", "application/json")
+                    .post(recordBody)
+                    .build();
+
+            System.out.println("Creating record...");
+            try (Response recordResponse = client.newCall(recordRequest).execute()) {
+                if (!recordResponse.isSuccessful()) {
+                    System.err.println("Record creation failed: " + recordResponse.body().string());
+                } else {
+                    System.out.println("Record created: " + recordResponse.body().string());
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+package com.sse.client.entity;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import lombok.Data;
+
+@Data
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class TokenCreateResponse {
+    private Integer id;
+    private String base_id;
+    private String db_alias;
+    private String description;
+    private String permissions;
+    private String token;
+    private String expiry;
+    private Boolean enabled;
+    private String created_at;
+    private String updated_at;
+    private String fk_user_id;
+    private String fk_sso_client_id;
+}

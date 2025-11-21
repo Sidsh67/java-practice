@@ -1,0 +1,16 @@
+package com.sse.client.entity;
+
+import java.util.List;
+
+import lombok.Data;
+
+@Data
+public class ImportRequest {
+    private String title;                           // e.g. "My PG Import"
+    private String host = "172.31.252.101";
+    private int port = 5432;
+    private String database;                        // e.g. "test123"
+    private String user = "postgres";
+    private String password = "password";
+    private List<String> searchPath = List.of("public");
+}

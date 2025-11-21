@@ -1,0 +1,9 @@
+package com.sse.client.mdel;
+
+import java.util.Map;
+
+public record CreateBaseRequest(
+        String title,
+        String type,
+        Map<String, Object> config
+) {}

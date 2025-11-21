@@ -1,0 +1,61 @@
+package com.sse.client.component;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+@Service
+public class NocoDBService1 {
+
+    private final RestTemplate restTemplate;
+
+    // Inject URL and API token from properties
+    @Value("${nocodb.url}")
+    private String nocodbBaseUrl;
+
+    @Value("${nocodb.apiToken}")
+    private String apiToken;
+
+    public NocoDBService1(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
+
+    public String createPostgresConnection() {
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("xc-token", apiToken);
+
+        Map<String, Object> payload = Map.of(
+                "title", "nute_gunray",
+                "dataSource", Map.of(
+                        "client", "pg",
+                        "connection", Map.of(
+                                "host", "172.31.252.101",
+                                "port", "5432",
+                                "user", "postgres",
+                                "password", "password",
+                                "database", "nocodb"
+                        ),
+                        "searchPath", new String[]{"public"}
+                ),
+                "sslUse", "No",
+                "extraParameters", List.of(),
+                "is_private", false
+        );
+
+        HttpEntity<Map<String, Object>> request = new HttpEntity<>(payload, headers);
+
+        // NocoDB connection API
+        String url = nocodbBaseUrl + "/api/v2/meta/integrations/connections";
+
+        return restTemplate.postForObject(url, request, String.class);
+    }
+
+}

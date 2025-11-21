@@ -1,0 +1,5 @@
+package com.sse.client.entity;
+
+public class LoginResponse {
+
+}

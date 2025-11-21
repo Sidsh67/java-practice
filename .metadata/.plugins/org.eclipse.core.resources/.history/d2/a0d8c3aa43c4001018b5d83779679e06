@@ -1,0 +1,41 @@
+package com.sse.client.component;
+
+package com.example.nocodb.service;
+
+import com.example.nocodb.dto.CreateProjectRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+@Service
+@RequiredArgsConstructor
+public class NocoDBService1 {
+
+    private final RestTemplate restTemplate;
+
+    @Value("${nocodb.url}")
+    private String nocoDbUrl;
+
+    @Value("${nocodb.apiToken}")
+    private String apiToken;
+
+    public String createProject(CreateProjectRequest request) {
+
+        String url = nocoDbUrl + "/api/v1/db/meta/projects/";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("xc-auth", apiToken);   // IMPORTANT
+        headers.set("xc-gui", "true");
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<CreateProjectRequest> entity = new HttpEntity<>(request, headers);
+
+        ResponseEntity<String> response =
+                restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+
+        return response.getBody();
+    }
+}
+

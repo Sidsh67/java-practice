@@ -1,0 +1,109 @@
+package com.sse.client.component;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+
+import com.sse.client.entity.BaseRequest;
+import com.sse.client.entity.LoginRequest;
+import com.sse.client.entity.LoginResponse;
+import com.sse.client.entity.TokenCreateRequest;
+import com.sse.client.entity.TokenCreateResponse;
+
+@Service
+public class NocoDBTokenservice {
+
+    @Autowired
+    private WebClient webClient;
+    
+    @Autowired
+    private RestTemplate restTemplate = new RestTemplate();
+
+
+    private final String baseUrl = "http://172.31.252.101:9080";
+
+    // 🔹 LOGIN → GET TOKEN
+    public String login(LoginRequest request) {
+        return webClient.post()
+                .uri(baseUrl + "/api/v1/auth/user/signin")
+                .bodyValue(request)
+                .retrieve()
+                .bodyToMono(LoginResponse.class)
+                .map(LoginResponse::getToken)
+                .block();
+    }
+
+    // 🔹 ADD BASE TO PROJECT
+    public String addBase(String token, String projectId, BaseRequest request) {
+        return webClient.post()
+                .uri(baseUrl + "/api/v1/db/meta/projects/" + projectId + "/bases/")
+                .header("xc-token", token)   // ✔ Correct header
+                .header("xc-gui", "true")
+                .bodyValue(request)
+                .retrieve()
+                .bodyToMono(String.class)
+                .block();
+    }
+
+    // 🔹 GET ALL PROJECTS
+    public String getAllProjects(String token) {
+        return webClient.get()
+                .uri(baseUrl + "/api/v2/meta/projects")
+                .header("xc-token", token) // ✔ use token from login
+                .retrieve()
+                .bodyToMono(String.class)
+                .block();
+    }
+    
+    public TokenCreateResponse createApiToken(String xcAuth, TokenCreateRequest request) {
+
+        String url = "http://172.31.252.101:9080/api/v1/tokens";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("xc-auth", xcAuth);
+        headers.set("xc-gui", "true");
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpEntity<TokenCreateRequest> entity = new HttpEntity<>(request, headers);
+
+        ResponseEntity<TokenCreateResponse> response =
+                restTemplate.postForEntity(url, entity, TokenCreateResponse.class);
+
+        return response.getBody();
+    }
+    
+    public void deleteToken(String xcAuth, Integer tokenId) {
+
+        String url = "http://172.31.252.101:9080/api/v1/tokens/" + tokenId;
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("xc-auth", xcAuth);
+        headers.set("xc-gui", "true");
+
+        HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+        restTemplate.exchange(url, HttpMethod.DELETE, entity, Void.class);
+    }
+    
+    public Mono<TokenListWrapper> getTokens(String authToken, String cookies) {
+        return webClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/api/v1/tokens")
+                        .queryParam("limit", 10)
+                        .queryParam("offset", 0)
+                        .build()
+                )
+                .header("Accept", "application/json")
+                .header("xc-auth", authToken)
+                .header("xc-gui", "true")
+                .header("Cookie", cookies)
+                .retrieve()
+                .bodyToMono(TokenListWrapper.class);
+    }
+}

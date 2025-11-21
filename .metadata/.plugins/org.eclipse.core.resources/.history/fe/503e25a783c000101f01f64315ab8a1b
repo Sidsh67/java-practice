@@ -1,0 +1,49 @@
+package com.sse.client.component;
+
+
+import java.util.Map;
+
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+
+
+import com.sse.client.entity.NocoDBProjectRequest;
+
+@Service
+public class NocoDBProjectService {
+
+    private final WebClient webClient;
+
+    public NocoDBProjectService(WebClient.Builder builder) {
+        this.webClient = builder.build();
+    }
+
+    public String createDynamicProject(NocoDBProjectRequest req) {
+        Map<String, Object> payload = Map.of(
+                "title", req.getTitle(),
+                "dataSource", Map.of(
+                        "client", "pg",
+                        "connection", Map.of(
+                                "host", req.getDbHost(),
+                                "port", req.getDbPort(),
+                                "user", req.getDbUser(),
+                                "password", req.getDbPassword(),
+                                "database", req.getDbName()
+                        ),
+                        "searchPath", new String[]{"public"}
+                ),
+                "sslUse", "No",
+                "extraParameters", new Object[]{},
+                "is_private", false
+        );
+
+        return webClient.post()
+                .uri("http://" + req.getDbHost() + ":9080/api/v1/projects/")
+                .header("xc-token", req.getApiToken())
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(payload)
+                .retrieve()
+                .bodyToMono(String.class)
+                .block();
+    }
+}

@@ -1,0 +1,22 @@
+package com.sse.client.service.serviceimpl;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.sse.client.mdel.CreateBaseRequest;
+import com.sse.client.service.NocoDbClient;
+
+@Service
+public class NocoDbService {
+
+	@Autowired
+    private NocoDbClient nocoDbClient;
+
+    public NocoDbService(NocoDbClient nocoDbClient) {
+        this.nocoDbClient = nocoDbClient;
+    }
+
+    public Object createBase(CreateBaseRequest request) {
+        return nocoDbClient.createBase(request);
+    }
+}

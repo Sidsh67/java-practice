@@ -1,0 +1,19 @@
+package com.sse.client.controller;
+
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/nocodb")
+public class NocoDBController1{
+
+    private final NocoDBProjectService service;
+
+    public NocoDBController(NocoDBProjectService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/create")
+    public String createProject(@RequestBody NocoDBProjectRequest request) {
+        return service.createProject(request);
+    }
+}

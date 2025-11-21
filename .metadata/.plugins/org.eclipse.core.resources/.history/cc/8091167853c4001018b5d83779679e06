@@ -1,0 +1,49 @@
+package com.sse.client.controller;
+
+
+
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.sse.client.component.NocoDbNewService;
+import com.sse.client.entity.CreateIntegrationRequest;
+import com.sse.client.entity.CreateProjectRequest;
+import com.sse.client.entity.TestConnectionRequest1;
+
+@RestController
+@RequestMapping("/new/api")
+public class NocoDbNewController {
+
+	@Autowired
+    private NocoDbNewService nocoDBService;
+
+	@PostMapping("/create-project")
+	public ResponseEntity<?> createProject(
+	        @RequestHeader("xc-auth") String token, // you can keep it as xc-auth
+	        @RequestBody CreateProjectRequest request) {
+
+	    String result = nocoDBService.createProject(token, request);
+	    return ResponseEntity.ok(result);
+	}
+	
+	
+	@PostMapping("/test-connection")
+    public ResponseEntity<?> testConnection(
+            @RequestHeader("xc-auth") String token,
+            @RequestBody TestConnectionRequest1 request
+    ) {
+        String response = nocoDBService.testConnection( request, token);
+        return ResponseEntity.ok(response);
+    }
+	
+	@PostMapping("/create-integration")
+	public ResponseEntity<?> createIntegration(@RequestBody CreateIntegrationRequest request) {
+	    return ResponseEntity.ok(nocoDBService.createIntegration(request));
+	}
+
+
+
+}

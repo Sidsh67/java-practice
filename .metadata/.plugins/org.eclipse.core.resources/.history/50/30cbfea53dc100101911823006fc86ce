@@ -1,0 +1,66 @@
+package com.sse.client.controller;
+
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.sse.client.component.DataSyncService;
+import com.sse.client.component.NocoDBService1;
+import com.sse.client.component.NocoDbConnectorService;
+import com.sse.client.entity.ConnectionRequest;
+import com.sse.client.entity.SyncRequest;
+
+@RestController
+@RequestMapping("/api/nocodb")
+public class NocoDbConnectorController {
+
+    private final NocoDbConnectorService connectorService;
+
+    private final DataSyncService syncService;
+    
+    public NocoDbConnectorController(NocoDbConnectorService connectorService) {
+        this.connectorService = connectorService;
+		this.syncService = new DataSyncService();
+    }
+
+    @PostMapping("/connect")
+    public ResponseEntity<String> connectToNocoDb(@RequestBody ConnectionRequest request) {
+        return connectorService.connectDatabase(request);
+    }
+//    @PostMapping("/sync1")
+//    public String sync(@RequestBody SyncRequest request) {
+//        return syncService.syncAllTables(request);
+//    }
+
+    @PostMapping("/sync")
+    public String syncDatabase(@RequestBody SyncRequest request) {
+        // Just forward the request to service and return the result
+        return syncService.syncAllTables(request);
+    }
+
+
+//    @PostMapping("/bases/{baseId}/import-existing-source")
+//    public ResponseEntity<String> importExistingSource(
+//            @PathVariable String baseId,
+//            @RequestBody ImportSourceRequest request) {
+//        return connectorService.linkAndImportTables(
+//            request.getNocodbUrl(),
+//            request.getApiToken(),
+//            baseId,
+//            request.getSourceId()
+//        );
+//    }
+
+    @Autowired
+    private NocoDBService1 service;
+
+    @PostMapping("/create-connection")
+    public String createConnection() {
+        return service.createPostgresConnection();
+
+}
+}

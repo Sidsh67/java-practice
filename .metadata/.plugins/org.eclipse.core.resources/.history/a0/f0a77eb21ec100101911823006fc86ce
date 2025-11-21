@@ -1,0 +1,47 @@
+package com.sse.client.component;
+
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+@Service
+public class NocoDBService1 {
+
+    @Autowired
+    private RestTemplate restTemplate;
+
+    private final String nocodbUrl = "http://YOUR_NOCODB_URL/api/v2/meta/integrations/connections";
+    private final String apiToken = "YOUR_API_TOKEN";
+
+    public String createPostgresConnection() {
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("xc-token", apiToken);
+
+        String nocodbUrl = " http://172.31.252.101:9080";
+        restTemplate.postForObject(nocodbUrl + "/api/v2/meta/integrations/connections", ...);
+        Map<String, Object> payload = Map.of(
+                "title", "SpringBoot-Postgres-Conn",
+                "type", "postgres",
+                "config", Map.of(
+                        "host", "172.31.252.101",
+                        "port", 5432,
+                        "user", "postgres",
+                        "password", "password",
+                        "database", "nocodb",
+                        "schema", "public",
+                        "ssl", false
+                )
+        );
+
+        HttpEntity<Map<String, Object>> request = new HttpEntity<>(payload, headers);
+
+        return restTemplate.postForObject(nocodbUrl, request, String.class);
+    }
+}

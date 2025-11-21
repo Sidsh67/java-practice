@@ -1,0 +1,13 @@
+package com.sse.client;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class NocoDbDemo1Application {
+
+	public static void main(String[] args) {
+		SpringApplication.run(NocoDbDemo1Application.class, args);
+	}
+
+}

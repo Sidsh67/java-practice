@@ -1,0 +1,23 @@
+package com.sse.client.controller;
+
+package com.example.nocodb.controller;
+
+import com.example.nocodb.dto.NocoDBProjectRequest;
+import com.example.nocodb.service.NocoDBProjectService;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/nocodb")
+public class NocoDBController {
+
+    private final NocoDBProjectService service;
+
+    public NocoDBController(NocoDBProjectService service) {
+        this.service = service;
+    }
+
+    @PostMapping("/create")
+    public String createProject(@RequestBody NocoDBProjectRequest request) {
+        return service.createProject(request);
+    }
+}

@@ -1,0 +1,23 @@
+package com.sse.client.service;
+
+import java.util.Map;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.stereotype.Service;
+
+@Service
+public class PostgrestClient {
+
+	   private final WebClient webClient;
+	   
+	    public PostgrestClient(WebClient.Builder builder) {
+	        this.webClient = builder.baseUrl("http://localhost:3000").build();
+	    }
+	 
+	    public Map<String, String> getAllEndpoints() {
+	        return webClient.get()
+	                .uri("/")
+	                .retrieve()
+	                .bodyToMono(Map.class)
+	                .block();
+	    }
+}

@@ -1,0 +1,56 @@
+package com.sse.client.controller;
+
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.sse.client.component.DataSyncService;
+import com.sse.client.component.NocoDbConnectorService;
+import com.sse.client.entity.ConnectionRequest;
+import com.sse.client.entity.ImportSourceRequest;
+import com.sse.client.entity.SyncRequest;
+
+@RestController
+@RequestMapping("/api/nocodb")
+public class NocoDbConnectorController {
+
+    private final NocoDbConnectorService connectorService;
+
+    private final DataSyncService syncService;
+    
+    public NocoDbConnectorController(NocoDbConnectorService connectorService) {
+        this.connectorService = connectorService;
+		this.syncService = new DataSyncService();
+    }
+
+    @PostMapping("/connect")
+    public ResponseEntity<String> connectToNocoDb(@RequestBody ConnectionRequest request) {
+        return connectorService.connectDatabase(request);
+    }
+    @PostMapping("/sync1")
+    public String sync(@RequestBody SyncRequest request) {
+        return syncService.syncData(request);
+    }
+
+    @PostMapping("/sync")
+    public String syncDatabase(@RequestBody SyncRequest request) {
+        // Just forward the request to service and return the result
+        return syncService.syncData(request);
+    }
+
+
+    @PostMapping("/bases/{baseId}/import-existing-source")
+    public ResponseEntity<String> importExistingSource(
+            @PathVariable String baseId,
+            @RequestBody ImportSourceRequest request) {
+        return connectorService.linkAndImportTables(
+            request.getNocodbUrl(),
+            request.getApiToken(),
+            baseId,
+            request.getSourceId()
+        );
+    }
+
+
+
+}

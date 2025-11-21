@@ -1,0 +1,14 @@
+package com.sse.client.entity;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
+
+import lombok.Data;
+
+@ConfigurationProperties(prefix = "nocodb")
+@Data
+@Component
+public class NocoDBConfig {
+    private String url;
+    private String apiToken;
+}	

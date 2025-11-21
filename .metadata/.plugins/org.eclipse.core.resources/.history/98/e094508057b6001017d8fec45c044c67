@@ -1,0 +1,89 @@
+package com.sse.client.service;
+
+
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.Map;
+
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Service
+public class PostgrestClient {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+    private final String baseUrl = "http://localhost:3000"; // PostgREST URL
+
+    // Create table if not exists using RPC
+    public void createTableIfNotExists(String tableName) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("table_name", tableName);
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+
+        restTemplate.postForEntity(baseUrl + "/rpc/create_table_if_not_exists", entity, String.class);
+    }
+
+    // Insert data into dynamic table
+    public ResponseEntity<String> insert(String tableName, Map<String, Object> object) {
+        createTableIfNotExists(tableName); // Ensure table exists
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // Wrap object in "data" field because table uses jsonb column
+        Map<String, Object> wrapped = Map.of("data", object);
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(wrapped, headers);
+
+        return restTemplate.postForEntity(baseUrl + "/" + tableName, entity, String.class);
+    }
+
+    // Get all records
+    public String getAll(String tableName) {
+        createTableIfNotExists(tableName);
+        return restTemplate.getForObject(baseUrl + "/" + tableName, String.class);
+    }
+
+    // Get by ID
+    public String getById(String tableName, String id) {
+        createTableIfNotExists(tableName);
+        return restTemplate.getForObject(baseUrl + "/" + tableName + "?id=eq." + id, String.class);
+    }
+
+    // Update by ID
+    public ResponseEntity<String> update(String tableName, String id, Map<String, Object> object) {
+        createTableIfNotExists(tableName);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> wrapped = Map.of("data", object);
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(wrapped, headers);
+
+        restTemplate.put(baseUrl + "/" + tableName + "?id=eq." + id, entity);
+        return ResponseEntity.ok("Updated successfully");
+    }
+
+    // Delete by ID
+    public ResponseEntity<String> delete(String tableName, String id) {
+        createTableIfNotExists(tableName);
+        restTemplate.delete(baseUrl + "/" + tableName + "?id=eq." + id);
+        return ResponseEntity.ok("Deleted successfully");
+    }
+}

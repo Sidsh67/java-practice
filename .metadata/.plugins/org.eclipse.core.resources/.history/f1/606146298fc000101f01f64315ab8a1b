@@ -1,0 +1,70 @@
+@Service
+public class DataSyncService {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    public String syncAllTables(SyncRequest request) {
+        ConnectionRequest connReq = request.getConnection();
+
+        String jdbcUrl = String.format("jdbc:%s://%s:%s/%s",
+                connReq.getDbType(), connReq.getHost(), connReq.getPort(), request.getDatabaseName());
+
+        String nocodbBaseUrl = connReq.getNocodbUrl().replaceAll("/+$", "");
+        String projectId = request.getNocodbProjectId();
+        String schema = request.getSchemaName();
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("xc-token", connReq.getApiToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        try (Connection conn = DriverManager.getConnection(jdbcUrl, connReq.getUsername(), connReq.getPassword())) {
+
+            // Get all tables in schema
+            List<String> tables = getTables(conn, schema);
+
+            for (String table : tables) {
+                List<Map<String, Object>> rows = getAllRows(conn, schema, table);
+                if (!rows.isEmpty()) {
+                    String url = String.format("%s/api/v1/db/data/v1/%s/%s", nocodbBaseUrl, projectId, table);
+                    restTemplate.postForEntity(url, new HttpEntity<>(rows, headers), String.class);
+                    System.out.println("Table " + table + " synced: " + rows.size() + " rows");
+                }
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "Sync failed: " + e.getMessage();
+        }
+
+        return "All tables synced successfully.";
+    }
+
+    private List<String> getTables(Connection conn, String schema) throws SQLException {
+        List<String> tables = new ArrayList<>();
+        DatabaseMetaData md = conn.getMetaData();
+        try (ResultSet rs = md.getTables(null, schema, "%", new String[]{"TABLE"})) {
+            while (rs.next()) {
+                tables.add(rs.getString("TABLE_NAME"));
+            }
+        }
+        return tables;
+    }
+
+    private List<Map<String, Object>> getAllRows(Connection conn, String schema, String table) throws SQLException {
+        String sql = String.format("SELECT * FROM %s.%s", schema, table);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+
+            ResultSetMetaData md = rs.getMetaData();
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                for (int i = 1; i <= md.getColumnCount(); i++) {
+                    row.put(md.getColumnName(i), rs.getObject(i));
+                }
+                rows.add(row);
+            }
+        }
+        return rows;
+    }
+}

@@ -1,0 +1,64 @@
+package com.sse.client.component;
+
+
+import java.util.Map;
+
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+
+
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Service
+public class NocoDBProjectService {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    public String createProject(NocoDBProjectRequest req) {
+        // Build JSON payload
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("title", req.getTitle());
+
+        Map<String, Object> connection = new HashMap<>();
+        connection.put("host", req.getDbHost());
+        connection.put("port", req.getDbPort());
+        connection.put("user", req.getDbUser());
+        connection.put("password", req.getDbPassword());
+        connection.put("database", req.getDbName());
+
+        Map<String, Object> dataSource = new HashMap<>();
+        dataSource.put("client", "pg");
+        dataSource.put("connection", connection);
+        dataSource.put("searchPath", new String[]{"public"});
+
+        payload.put("dataSource", dataSource);
+        payload.put("sslUse", "No");
+        payload.put("extraParameters", new Object[]{});
+        payload.put("is_private", false);
+
+        // Set headers
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("xc-token", req.getApiToken());
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(payload, headers);
+
+        // NocoDB URL (assuming same host as DB; adjust if different)
+        String nocoUrl = "http://" + req.getDbHost() + ":9080/api/v1/projects/";
+
+        // Send POST request
+        ResponseEntity<String> response = restTemplate.exchange(
+                nocoUrl,
+                HttpMethod.POST,
+                entity,
+                String.class
+        );
+
+        return response.getBody();
+    }
+}

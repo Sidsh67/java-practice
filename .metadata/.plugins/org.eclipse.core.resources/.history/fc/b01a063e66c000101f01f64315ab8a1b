@@ -1,0 +1,9 @@
+package com.sse.client.entity;
+
+@Data
+public class ImportSourceRequest {
+    private String nocodbUrl;
+    private String apiToken;
+    private String sourceId;
+}
+

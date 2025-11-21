@@ -1,0 +1,59 @@
+package com.sse.client.service;
+
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@Service
+public class PostgrestClient {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+    private final String baseUrl = "http://localhost:3000"; // PostgREST URL
+
+    // CREATE
+    public <T> ResponseEntity<String> insert(String tableName, T object) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<T> entity = new HttpEntity<>(object, headers);
+
+        String url = baseUrl + "/" + tableName;
+        return restTemplate.postForEntity(url, entity, String.class);
+    }
+
+    // READ ALL
+    public String getAll(String tableName) {
+        String url = baseUrl + "/" + tableName;
+        return restTemplate.getForObject(url, String.class);
+    }
+
+    // READ BY ID
+    public String getById(String tableName, String id) {
+        String url = baseUrl + "/" + tableName + "?id=eq." + id;
+        return restTemplate.getForObject(url, String.class);
+    }
+
+    // UPDATE BY ID
+    public <T> ResponseEntity<String> update(String tableName, String id, T object) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<T> entity = new HttpEntity<>(object, headers);
+
+        String url = baseUrl + "/" + tableName + "?id=eq." + id;
+        restTemplate.put(url, entity);
+        return ResponseEntity.ok("Updated successfully");
+    }
+
+    // DELETE BY ID
+    public ResponseEntity<String> delete(String tableName, String id) {
+        String url = baseUrl + "/" + tableName + "?id=eq." + id;
+        restTemplate.delete(url);
+        return ResponseEntity.ok("Deleted successfully");
+    }
+    
+}

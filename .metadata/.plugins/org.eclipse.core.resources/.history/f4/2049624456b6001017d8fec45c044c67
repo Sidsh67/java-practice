@@ -1,0 +1,51 @@
+package com.sse.client.service;
+
+
+import com.sse.client.service.PostgrestClient;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api")
+public class DynamicController {
+
+    private final PostgrestClient postgrestClient;
+
+    public DynamicController(PostgrestClient postgrestClient) {
+        this.postgrestClient = postgrestClient;
+    }
+
+    // CREATE
+    @PostMapping("/{tableName}")
+    public ResponseEntity<String> create(@PathVariable String tableName, @RequestBody Map<String,Object> data) {
+        return postgrestClient.insert(tableName, data);
+    }
+
+    // READ ALL
+    @GetMapping("/{tableName}")
+    public String readAll(@PathVariable String tableName) {
+        return postgrestClient.getAll(tableName);
+    }
+
+    // READ BY ID
+    @GetMapping("/{tableName}/{id}")
+    public String readById(@PathVariable String tableName, @PathVariable String id) {
+        return postgrestClient.getById(tableName, id);
+    }
+
+    // UPDATE BY ID
+    @PutMapping("/{tableName}/{id}")
+    public ResponseEntity<String> update(@PathVariable String tableName,
+                                         @PathVariable String id,
+                                         @RequestBody Map<String,Object> data) {
+        return postgrestClient.update(tableName, id, data);
+    }
+
+    // DELETE BY ID
+    @DeleteMapping("/{tableName}/{id}")
+    public ResponseEntity<String> delete(@PathVariable String tableName, @PathVariable String id) {
+        return postgrestClient.delete(tableName, id);
+    }
+}

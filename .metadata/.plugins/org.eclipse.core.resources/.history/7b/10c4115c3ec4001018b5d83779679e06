@@ -1,0 +1,11 @@
+package com.sse.client.entity;
+
+public class TestConnectionRequest {
+    private String nocodbUrl;
+    private String apiToken;        // xc-auth
+    private String dbType;          // "pg", "mysql2", etc.
+    private String databaseName;    // database name to test
+    private List<String> searchPath;
+    private String integrationId;   // fk_integration_id
+    // getters & setters
+}

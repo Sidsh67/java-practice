@@ -1,0 +1,28 @@
+package com.sse.client.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.sse.client.mdel.CreateBaseRequest;
+import com.sse.client.service.serviceimpl.NocoDbService;
+
+@RestController
+@RequestMapping("/api/nocodb")
+public class NocoDbController {
+
+    private final NocoDbService nocoDbService;
+
+    public NocoDbController(NocoDbService nocoDbService) {
+        this.nocoDbService = nocoDbService;
+    }
+
+    @PostMapping("/create-base")
+    public ResponseEntity<Object> createBase(@RequestBody CreateBaseRequest request) {
+
+        Object response = nocoDbService.createBase(request);
+        return ResponseEntity.ok(response);
+    }
+}

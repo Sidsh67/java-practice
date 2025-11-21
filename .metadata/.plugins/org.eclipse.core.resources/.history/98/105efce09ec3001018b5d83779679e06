@@ -1,0 +1,28 @@
+package com.sse.client.controller;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.sse.client.component.NocoDBFullImportService;
+import com.sse.client.entity.ImportAllTablesRequest;
+
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api1")
+@RequiredArgsConstructor
+public class NocoDBImportController {
+
+	@Autowired
+    private NocoDBFullImportService importService;
+
+	@PostMapping("/import-all")
+    public ResponseEntity<String> importAllTables(@RequestBody ImportAllRequest req) {
+        String response = importService.importAllTables(req);
+        return ResponseEntity.ok(response);
+    }
+}

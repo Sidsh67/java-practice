@@ -1,0 +1,35 @@
+package com.sse.client.controller;
+
+package com.example.controller;
+
+import com.example.component.DbConnectionRequest;
+import com.example.component.PostgresService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api")
+public class PostgresController {
+
+    private final PostgresService postgresService;
+
+    public PostgresController(PostgresService postgresService) {
+        this.postgresService = postgresService;
+    }
+
+    @PostMapping("/tables")
+    public ResponseEntity<List<String>> getTables(@RequestBody DbConnectionRequest request) throws Exception {
+        List<String> tables = postgresService.getTables(request);
+        return ResponseEntity.ok(tables);
+    }
+
+    @PostMapping("/table-data")
+    public ResponseEntity<List<List<Object>>> getTableData(@RequestBody DbConnectionRequest request,
+                                                           @RequestParam String tableName) throws Exception {
+        List<List<Object>> data = postgresService.getTableData(request, tableName);
+        return ResponseEntity.ok(data);
+    }
+}
+

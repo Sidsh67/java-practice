@@ -1,0 +1,23 @@
+package com.sse.client.component;
+
+import java.util.Map;
+
+public class SyncRequest {
+    // NocoDB connection
+    private String nocodbUrl;      // e.g., http://localhost:8083/nocodb/records?tableId=xxx
+    private String apiToken;
+
+    // Target DB connection
+    private String dbHost;
+    private int dbPort;
+    private String dbUsername;
+    private String dbPassword;
+    private String dbName;
+    private String dbSchema;
+    private String dbTable;
+
+    // Optional: fields mapping (nocodbField -> dbColumn)
+    private Map<String, String> fieldMapping;
+
+    // Getters and Setters
+}

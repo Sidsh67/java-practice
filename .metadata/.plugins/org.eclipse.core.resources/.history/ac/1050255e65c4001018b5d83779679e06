@@ -1,0 +1,115 @@
+package com.sse.client.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.sse.client.component.NocoDbNewService;
+import com.sse.client.entity.BaseRequest;
+import com.sse.client.entity.CreateIntegrationRequest;
+import com.sse.client.entity.CreateProjectRequest;
+import com.sse.client.entity.TestConnectionRequest1;
+
+@RestController
+@RequestMapping("/new/api")
+public class NocoDbNewController {
+
+    @Autowired
+    private NocoDbNewService nocoDBService;
+
+    // --------------------------------------------------------------------
+    @Operation(
+            summary = "Create a new NocoDB Project",
+            description = "Creates a NocoDB project using the user API token.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "Project created successfully",
+                            content = @Content(
+                                    schema = @Schema(implementation = String.class),
+                                    examples = @ExampleObject(
+                                            value = "{ \"id\": \"project12345\" }"
+                                    )
+                            )
+                    )
+            }
+    )
+    @PostMapping("/create-project")
+    public ResponseEntity<?> createProject(
+            @Parameter(description = "NocoDB auth token", required = true)
+            @RequestHeader("xc-auth") String token,
+
+            @RequestBody CreateProjectRequest request
+    ) {
+        String result = nocoDBService.createProject(token, request);
+        return ResponseEntity.ok(result);
+    }
+
+    // --------------------------------------------------------------------
+    @Operation(
+            summary = "Test database connection",
+            description = "Tests a MySQL/PostgreSQL connection through NocoDB.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "Connection test result"
+                    )
+            }
+    )
+    @PostMapping("/test-connection")
+    public ResponseEntity<?> testConnection(
+            @Parameter(description = "NocoDB auth token", required = true)
+            @RequestHeader("xc-auth") String token,
+
+            @RequestBody TestConnectionRequest1 request
+    ) {
+        String response = nocoDBService.testConnection(request, token);
+        return ResponseEntity.ok(response);
+    }
+
+    // --------------------------------------------------------------------
+    @Operation(
+            summary = "Create a database integration",
+            description = "Creates an integration (MySQL / PostgreSQL) in NocoDB."
+    )
+    @PostMapping("/create-integration")
+    public ResponseEntity<?> createIntegration(
+            @RequestBody CreateIntegrationRequest request
+    ) {
+        return ResponseEntity.ok(nocoDBService.createIntegration(request));
+    }
+
+    // --------------------------------------------------------------------
+    @Operation(
+            summary = "Add Base (data source) to a NocoDB project",
+            description = "Adds a DB source to a project using integration ID.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "Base added successfully"
+                    )
+            }
+    )
+    @PostMapping("/nocodb/project/{projectId}/bases")
+    public String addBaseToProject(
+            @Parameter(description = "Project ID", required = true)
+            @PathVariable String projectId,
+
+            @Parameter(description = "NocoDB auth token", required = true)
+            @RequestHeader("xc-auth") String xcAuth,
+
+            @RequestBody BaseRequest request
+    ) {
+        return nocoDBService.addBaseToProject(projectId, xcAuth, request);
+    }
+
+}
+

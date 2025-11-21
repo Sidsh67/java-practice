@@ -1,0 +1,14 @@
+package com.sse.client.service;
+
+@FeignClient(
+        name = "nocodbClient",
+        url = "${nocodb.host}",
+        configuration = NocoDbFeignConfig.class
+)
+public interface NocoDbClient {
+
+    @PostMapping(value = "/api/v2/meta/projects",
+                 consumes = "application/json",
+                 produces = "application/json")
+    Object createBase(@RequestBody CreateBaseRequest request);
+}

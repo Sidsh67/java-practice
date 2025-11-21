@@ -1,0 +1,2 @@
+spring.application.name=PostgrestDemose
+server.port=8081

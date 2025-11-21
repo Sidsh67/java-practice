@@ -1,0 +1,23 @@
+package com.sse.client.component;
+
+import java.sql.Timestamp;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import jakarta.annotation.PostConstruct;
+
+@Component
+public class NocoDBConnectionTest {
+
+	  @Autowired
+	    private JdbcTemplate jdbcTemplate;
+
+	    @PostConstruct
+	    public void testConnection() {
+	        Timestamp now = jdbcTemplate.queryForObject("SELECT NOW()", Timestamp.class);
+	        System.out.println("Current PostgreSQL time (via NocoDB DB): " + now);
+	    }
+	
+}

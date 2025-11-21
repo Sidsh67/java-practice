@@ -1,0 +1,30 @@
+package com.sse.client.entity;
+
+import java.util.List;
+
+import lombok.Data;
+
+@Data
+public class ImportAllTablesRequest1 {
+    private String nocodbUrl;
+    private String apiToken;
+    private String title;
+    private DbConfig config;
+
+    @Data
+    public static class DbConfig {
+        private String client;
+        private Connection connection;
+        private List<String> searchPath;
+
+        @Data
+        public static class Connection {
+            private String host;
+            private int port;
+            private String user;
+            private String password;
+            private String database;
+        }
+    }
+}
+	

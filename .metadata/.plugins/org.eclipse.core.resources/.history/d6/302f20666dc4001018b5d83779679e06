@@ -1,0 +1,66 @@
+//package com.sse.client.entity;
+//
+//import jakarta.validation.constraints.NotBlank;
+//import jakarta.validation.constraints.NotNull;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@NoArgsConstructor
+//public class ConnectionRequest {
+//
+//    @NotBlank(message = "Title is required")
+//    private String title;
+//
+//    @NotNull(message = "Config is required")
+//    private Config config;
+//
+//    // Optional but useful (pg / mysql / mssql)
+//    private String dbType;
+//
+//    // For NocoDB integrations: normally "database"
+//    private String type;
+//
+//    @NotBlank(message = "NocoDB URL is required")
+//    private String nocodbUrl;
+//
+//    @NotBlank(message = "API token is required")
+//    private String apiToken;
+//
+//    // If base already exists, required.
+//    // If your API creates base automatically → make it optional.
+//    private String baseId;
+//
+//    @Data
+//    @NoArgsConstructor
+//    public static class Config {
+//
+//        @NotBlank(message = "Client is required")
+//        private String client;   // "pg"
+//
+//        @NotNull(message = "Connection details required")
+//        private Connection connection;
+//
+//        private String[] searchPath = new String[] {"public"};
+//
+//        @Data
+//        @NoArgsConstructor
+//        public static class Connection {
+//
+//            @NotBlank
+//            private String host;
+//
+//            @NotNull
+//            private Integer port;
+//
+//            @NotBlank
+//            private String user;
+//
+//            @NotBlank
+//            private String password;
+//
+//            @NotBlank
+//            private String database;
+//        }
+//    }
+//}

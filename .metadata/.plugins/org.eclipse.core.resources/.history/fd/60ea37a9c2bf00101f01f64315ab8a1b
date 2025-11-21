@@ -1,0 +1,8 @@
+package com.sse.client.component;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class NocodbConntoPostgres {
+
+}

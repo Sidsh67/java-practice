@@ -1,0 +1,545 @@
+////package com.sse.client.component;
+////
+////import java.sql.Connection;
+////import java.sql.DriverManager;
+////import java.sql.ResultSet;
+////import java.sql.ResultSetMetaData;
+////import java.sql.Statement;
+////import java.util.LinkedHashMap;
+////import java.util.Map;
+////
+////import org.springframework.http.HttpEntity;
+////import org.springframework.http.HttpHeaders;
+////import org.springframework.http.MediaType;
+////import org.springframework.stereotype.Service;
+////import org.springframework.web.client.RestTemplate;
+////
+////import com.sse.client.entity.ConnectionRequest;
+////import com.sse.client.entity.SyncRequest;
+//
+//
+////@Service
+////public class DataSyncService {
+////
+////    private final RestTemplate restTemplate = new RestTemplate();
+////
+////    public String syncData(SyncRequest request) {
+////        ConnectionRequest conn = request.getConnection();
+////
+////        String jdbcUrl = "jdbc:" + conn.getDbType() + "://" + conn.getHost() + ":" + conn.getPort() + "/" + conn.getDatabaseName();
+////
+////        try (Connection connection = DriverManager.getConnection(jdbcUrl, conn.getUsername(), conn.getPassword())) {
+////
+////            // 1️⃣ Fetch data from source DB
+////            String query = "SELECT * FROM " + request.getTableName();
+////            Statement stmt = connection.createStatement();
+////            ResultSet rs = stmt.executeQuery(query);
+////
+////            // 2️⃣ Prepare to push each record to NocoDB
+////            String nocoUrl = String.format("%s/api/v1/%s/%s",
+////                    conn.getNocodbUrl(), request.getNocodbProjectId(), request.getNocodbTableName());
+////
+////            HttpHeaders headers = new HttpHeaders();
+////            headers.set("xc-token", conn.getApiToken());
+////            headers.setContentType(MediaType.APPLICATION_JSON);
+////
+////            int count = 0;
+////
+////            while (rs.next()) {
+////                Map<String, Object> record = new LinkedHashMap<>();
+////                ResultSetMetaData metaData = rs.getMetaData();
+////
+////                for (int i = 1; i <= metaData.getColumnCount(); i++) {
+////                    record.put(metaData.getColumnName(i), rs.getObject(i));
+////                }
+////
+////                HttpEntity<Map<String, Object>> entity = new HttpEntity<>(record, headers);
+////                restTemplate.postForEntity(nocoUrl, entity, String.class);
+////                count++;
+////            }
+////
+////            return "✅ Synced " + count + " records to NocoDB table: " + request.getNocodbTableName();
+////
+////        } catch (Exception e) {
+////            e.printStackTrace();
+////            return "❌ Sync failed: " + e.getMessage();
+////        }
+////    }
+////}
+//
+//package com.sse.client.component;
+//
+//import com.sse.client.entity.ConnectionRequest;
+//import com.sse.client.entity.SyncRequest;
+//import org.springframework.http.*;
+//import org.springframework.stereotype.Service;
+//import org.springframework.web.client.RestTemplate;
+//
+//import java.sql.*;
+//import java.util.*;
+//import java.util.stream.Collectors;
+//
+//@Service
+//public class DataSyncService {
+//
+//    private final RestTemplate restTemplate = new RestTemplate();
+//
+//    public String syncData(SyncRequest request) {
+//        ConnectionRequest conn = request.getConnection();
+//        String jdbcUrl = String.format("jdbc:%s://%s:%s/%s",
+//                conn.getDbType(), conn.getHost(), conn.getPort(), conn.getDatabaseName());
+//
+//        // NocoDB data API (v1) – note the /db/data/v1/ segment
+//        String nocoUrl = String.format("%s/api/v1/db/data/v1/%s/%s",
+//                conn.getNocodbUrl().replaceAll("/+$", ""),
+//                request.getNocodbProjectId(),
+//                request.getNocodbTableName());
+//
+//        HttpHeaders headers = new HttpHeaders();
+//        headers.set("xc-token", conn.getApiToken());
+//        headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//        int successCount = 0;
+//        int failCount = 0;
+//        List<String> errors = new ArrayList<>();
+//
+//        try (Connection dbConn = DriverManager.getConnection(jdbcUrl,
+//                conn.getUsername(), conn.getPassword())) {
+//
+//            String sql = "SELECT * FROM " + request.getTableName();
+//            try (Statement stmt = dbConn.createStatement();
+//                 ResultSet rs = stmt.executeQuery(sql)) {
+//
+//                while (rs.next()) {
+//                    Map<String, Object> record = new LinkedHashMap<>();
+//                    ResultSetMetaData md = rs.getMetaData();
+//
+//                    for (int i = 1; i <= md.getColumnCount(); i++) {
+//                        String colName = md.getColumnName(i);
+//                        if (isSystemColumn(colName)) continue;
+//
+//                        Object raw = rs.getObject(i);
+//                        Object safe = toJsonSafeValue(raw, md.getColumnType(i), md.getColumnTypeName(i));
+//                        record.put(colName, safe);
+//                    }
+//
+//                    HttpEntity<Map<String, Object>> entity = new HttpEntity<>(record, headers);
+//                    try {
+//                        restTemplate.postForEntity(nocoUrl, entity, String.class);
+//                        successCount++;
+//                    } catch (Exception e) {
+//                        failCount++;
+//                        String msg = "Row failed: " + e.getMessage();
+//                        errors.add(msg);
+//                        System.err.println(msg);
+//                        System.err.println("  Record: " + record);
+//                    }
+//                }
+//            }
+//        } catch (Exception e) {
+//            String msg = "DB error: " + e.getMessage();
+//            errors.add(msg);
+//            e.printStackTrace();
+//            return "Sync failed: " + msg;
+//        }
+//
+//        String summary = String.format("Synced %d records, %d failed", successCount, failCount);
+//        if (!errors.isEmpty()) {
+//            summary += " | First errors: " +
+//                    String.join("; ", errors.subList(0, Math.min(3, errors.size())));
+//        }
+//        return summary;
+//    }
+//
+//    /* --------------------------------------------------------------------- */
+//    private boolean isSystemColumn(String name) {
+//        return name == null
+//                || name.startsWith("pg_")
+//                || Set.of("xmin", "xmax", "ctid", "tableoid", "cmin", "cmax").contains(name);
+//    }
+//
+//    /**
+//     * Convert any JDBC value to a JSON-compatible value.
+//     * No driver-specific classes are referenced.
+//     */
+//    private Object toJsonSafeValue(Object value, int sqlType, String typeName) {
+//        if (value == null) return null;
+//
+//        // 1. JDBC Array (PostgreSQL _text, _int4, MySQL SET, etc.)
+//        if (value instanceof Array jdbcArray) {
+//            try {
+//                Object[] arr = (Object[]) jdbcArray.getArray();
+//                return Arrays.stream(arr)
+//                        .map(elem -> toJsonSafeValue(elem, sqlType, typeName))
+//                        .collect(Collectors.toList());
+//            } catch (SQLException ex) {
+//                return "ARRAY_ERROR";
+//            }
+//        }
+//
+//        // 2. Binary data (bytea, BLOB, VARBINARY)
+//        if (value instanceof byte[] bytes) {
+//            return Base64.getEncoder().encodeToString(bytes);
+//        }
+//
+//        // 3. Dates / Timestamps
+//        if (value instanceof java.sql.Timestamp ts) {
+//            return ts.toString();               // ISO-8601
+//        }
+//        if (value instanceof java.sql.Date d) {
+//            return d.toString();
+//        }
+//        if (value instanceof java.sql.Time t) {
+//            return t.toString();
+//        }
+//
+//        // 4. java.util.UUID (PostgreSQL uuid type)
+//        if (value instanceof UUID uuid) {
+//            return uuid.toString();
+//        }
+//
+//        // 5. Numbers & Booleans – already JSON-ready
+//        if (value instanceof Number || value instanceof Boolean) {
+//            return value;
+//        }
+//
+//        // 6. Everything else → toString() (covers JSON/JSONB, custom types, etc.)
+//        //     The driver already returns the textual representation for unknown types.
+//        return value.toString();
+//    }
+//    
+//    
+//    
+//    public String syncDatabaseToNocoDB(ConnectionRequest conn, String nocoProjectId) {
+//        String jdbcUrl = String.format("jdbc:%s://%s:%s/%s",
+//                conn.getDbType(), conn.getHost(), conn.getPort(), conn.getDatabaseName());
+//
+//        HttpHeaders headers = new HttpHeaders();
+//        headers.set("xc-token", conn.getApiToken());
+//        headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//        RestTemplate restTemplate = new RestTemplate();
+//
+//        int tablesSynced = 0;
+//        int tablesFailed = 0;
+//        List<String> errors = new ArrayList<>();
+//
+//        try (Connection dbConn = DriverManager.getConnection(jdbcUrl, conn.getUsername(), conn.getPassword())) {
+//
+//            // 1️⃣ Get all tables in public schema
+//            List<String> tables = new ArrayList<>();
+//            try (Statement stmt = dbConn.createStatement();
+//                 ResultSet rs = stmt.executeQuery(
+//                         "SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")) {
+//                while (rs.next()) {
+//                    tables.add(rs.getString("table_name"));
+//                }
+//            }
+//
+//            for (String tableName : tables) {
+//                try {
+//                    // 2️⃣ Get columns for each table
+//                    List<Map<String, Object>> columnsPayload = new ArrayList<>();
+//                    try (PreparedStatement ps = dbConn.prepareStatement(
+//                            "SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = ?")) {
+//                        ps.setString(1, tableName);
+//                        try (ResultSet rs = ps.executeQuery()) {
+//                            while (rs.next()) {
+//                                String colName = rs.getString("column_name");
+//                                String pgType = rs.getString("data_type");
+//                                boolean nullable = rs.getString("is_nullable").equalsIgnoreCase("YES");
+//
+//                                // Map PostgreSQL types to NocoDB types
+//                                String nocoType = switch (pgType.toLowerCase()) {
+//                                    case "integer", "bigint", "smallint" -> "integer";
+//                                    case "numeric", "decimal", "real", "double precision" -> "float";
+//                                    case "boolean" -> "boolean";
+//                                    case "text", "character varying", "varchar", "char" -> "string";
+//                                    case "timestamp without time zone", "timestamp with time zone", "date" -> "datetime";
+//                                    default -> "string"; // fallback
+//                                };
+//
+//                                Map<String, Object> col = new HashMap<>();
+//                                col.put("name", colName);
+//                                col.put("type", nocoType);
+//                                col.put("required", !nullable);
+//                                columnsPayload.add(col);
+//                            }
+//                        }
+//                    }
+//
+//                    // 3️⃣ Create table in NocoDB
+//                    Map<String, Object> tablePayload = new HashMap<>();
+//                    tablePayload.put("projectId", nocoProjectId);
+//                    tablePayload.put("title", tableName);
+//                    tablePayload.put("columns", columnsPayload);
+//
+//                    String createTableUrl = conn.getNocodbUrl().replaceAll("/+$", "") + "/api/v1/db/meta/tables";
+//                    HttpEntity<Map<String, Object>> tableEntity = new HttpEntity<>(tablePayload, headers);
+//                    restTemplate.postForEntity(createTableUrl, tableEntity, String.class);
+//
+//                    // 4️⃣ Insert data
+//                    String selectSQL = "SELECT * FROM " + tableName;
+//                    try (Statement stmt = dbConn.createStatement();
+//                         ResultSet rs = stmt.executeQuery(selectSQL)) {
+//                        while (rs.next()) {
+//                            Map<String, Object> record = new LinkedHashMap<>();
+//                            ResultSetMetaData md = rs.getMetaData();
+//                            for (int i = 1; i <= md.getColumnCount(); i++) {
+//                                String colName = md.getColumnName(i);
+//                                Object raw = rs.getObject(i);
+//                                record.put(colName, toJsonSafeValue(raw, md.getColumnType(i), md.getColumnTypeName(i)));
+//                            }
+//
+//                            String insertUrl = String.format("%s/api/v1/db/data/v1/%s/%s",
+//                                    conn.getNocodbUrl().replaceAll("/+$", ""), nocoProjectId, tableName);
+//                            HttpEntity<Map<String, Object>> dataEntity = new HttpEntity<>(record, headers);
+//                            try {
+//                                restTemplate.postForEntity(insertUrl, dataEntity, String.class);
+//                            } catch (Exception e) {
+//                                errors.add("Insert failed for table " + tableName + ": " + e.getMessage());
+//                            }
+//                        }
+//                    }
+//
+//                    tablesSynced++;
+//                } catch (Exception e) {
+//                    tablesFailed++;
+//                    errors.add("Table sync failed for " + tableName + ": " + e.getMessage());
+//                }
+//            }
+//
+//        } catch (Exception e) {
+//            return "Database connection failed: " + e.getMessage();
+//        }
+//
+//        String summary = String.format("Tables synced: %d, failed: %d", tablesSynced, tablesFailed);
+//        if (!errors.isEmpty()) {
+//            summary += " | First errors: " + String.join("; ", errors.subList(0, Math.min(3, errors.size())));
+//        }
+//        return summary;
+//    }
+//
+//}
+
+
+package com.sse.client.component;
+
+import com.sse.client.entity.ConnectionRequest;
+import com.sse.client.entity.SyncRequest;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
+
+import java.sql.*;
+import java.sql.Date;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.stream.Collectors;
+
+@Service
+public class DataSyncService {
+
+    private final RestTemplate restTemplate = new RestTemplate();
+    private static final int DEFAULT_BATCH_SIZE = 100; // rows per batch
+    private static final int THREAD_POOL_SIZE = 5;      // parallel tables
+
+    public String syncData(SyncRequest request) {
+        ConnectionRequest connReq = request.getConnection();
+        String jdbcUrl = String.format("jdbc:%s://%s:%s/%s",
+                connReq.getDbType(), connReq.getHost(), connReq.getPort(), request.getDatabaseName());
+
+        String nocodbBaseUrl = connReq.getNocodbUrl().replaceAll("/+$", "");
+        String nocodbProjectId = request.getNocodbProjectId();
+        String schemaName = request.getSchemaName();
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("xc-token", connReq.getApiToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        int totalSuccess = 0;
+        int totalFail = 0;
+        List<String> errors = new ArrayList<>();
+
+        try (Connection dbConn = DriverManager.getConnection(jdbcUrl, connReq.getUsername(), connReq.getPassword())) {
+
+            // 1. Fetch all tables from the given schema
+            List<String> tables = getTablesBySchema(dbConn, schemaName);
+
+            for (String tableName : tables) {
+                String nocoUrl = String.format("%s/api/v1/db/data/v1/%s/%s",
+                        nocodbBaseUrl, nocodbProjectId, tableName);
+
+                String sql = String.format("SELECT * FROM %s.%s", schemaName, tableName);
+
+                try (Statement stmt = dbConn.createStatement();
+                     ResultSet rs = stmt.executeQuery(sql)) {
+
+                    ResultSetMetaData md = rs.getMetaData();
+
+                    while (rs.next()) {
+                        Map<String, Object> record = new LinkedHashMap<>();
+
+                        for (int i = 1; i <= md.getColumnCount(); i++) {
+                            String colName = md.getColumnName(i);
+                            if (isSystemColumn(colName)) continue;
+
+                            Object raw = rs.getObject(i);
+                            Object safe = toJsonSafeValue(raw, md.getColumnType(i), md.getColumnTypeName(i));
+                            record.put(colName, safe);
+                        }
+
+                        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(record, headers);
+
+                        try {
+                            restTemplate.postForEntity(nocoUrl, entity, String.class);
+                            totalSuccess++;
+                        } catch (Exception e) {
+                            totalFail++;
+                            String msg = "Row sync failed for table " + tableName + ": " + e.getMessage();
+                            errors.add(msg);
+                            System.err.println(msg);
+                            System.err.println("  Record: " + record);
+                        }
+                    }
+                }
+            }
+
+        } catch (Exception e) {
+            String msg = "DB error: " + e.getMessage();
+            errors.add(msg);
+            e.printStackTrace();
+            return "Sync failed: " + msg;
+        }
+
+        String summary = String.format("Synced %d records, %d failed", totalSuccess, totalFail);
+        if (!errors.isEmpty()) {
+            summary += " | First errors: " +
+                    String.join("; ", errors.subList(0, Math.min(3, errors.size())));
+        }
+        return summary;
+    }
+
+    // Helper method to fetch tables by schema
+    private List<String> getTablesBySchema(Connection conn, String schemaName) throws SQLException {
+        List<String> tables = new ArrayList<>();
+        DatabaseMetaData md = conn.getMetaData();
+
+        try (ResultSet rs = md.getTables(null, schemaName, "%", new String[]{"TABLE"})) {
+            while (rs.next()) {
+                tables.add(rs.getString("TABLE_NAME"));
+            }
+        }
+        return tables;
+    }
+
+    private List<String> getAllTableNames(Connection conn, String tableName) throws SQLException {
+        if (tableName != null && !tableName.isBlank()) return List.of(tableName);
+
+        List<String> tables = new ArrayList<>();
+        DatabaseMetaData md = conn.getMetaData();
+        try (ResultSet rs = md.getTables(null, null, "%", new String[]{"TABLE"})) {
+            while (rs.next()) {
+                tables.add(rs.getString("TABLE_NAME"));
+            }
+        }
+        return tables;
+    }
+
+    private Set<String> getExistingTables(String nocoUrl, String projectId, HttpHeaders headers) {
+        String url = nocoUrl + "/api/v1/db/meta/projects/" + projectId + "/tables";
+        try {
+            ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+            if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                List<Map<String, Object>> tables = (List<Map<String, Object>>) response.getBody().get("list");
+                return tables.stream().map(t -> (String) t.get("title")).collect(Collectors.toSet());
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to fetch existing tables: " + e.getMessage());
+        }
+        return Collections.emptySet();
+    }
+
+    private void syncSingleTable(ConnectionRequest conn, String nocoUrl, String projectId, String tableName,
+                                 HttpHeaders headers, List<String> errors, int batchSize) {
+
+        String jdbcUrl = String.format("jdbc:%s://%s:%s/%s",
+                conn.getDbType(), conn.getHost(), conn.getPort(), conn.getDatabaseName());
+
+        String nocoTableUrl = String.format("%s/api/v1/db/data/v1/%s/%s", nocoUrl, projectId, tableName);
+
+        try (Connection dbConn = DriverManager.getConnection(jdbcUrl, conn.getUsername(), conn.getPassword());
+             Statement stmt = dbConn.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
+
+            stmt.setFetchSize(batchSize);
+            ResultSet rs = stmt.executeQuery("SELECT * FROM " + tableName);
+            ResultSetMetaData md = rs.getMetaData();
+
+            List<Map<String, Object>> batch = new ArrayList<>();
+            int successCount = 0;
+            int failCount = 0;
+
+            while (rs.next()) {
+                Map<String, Object> record = new LinkedHashMap<>();
+                for (int i = 1; i <= md.getColumnCount(); i++) {
+                    String colName = md.getColumnName(i);
+                    if (isSystemColumn(colName)) continue;
+                    record.put(colName, toJsonSafeValue(rs.getObject(i), md.getColumnType(i), md.getColumnTypeName(i)));
+                }
+                batch.add(record);
+
+                if (batch.size() >= batchSize) {
+                    int[] results = postBatch(nocoTableUrl, headers, batch);
+                    successCount += results[0];
+                    failCount += results[1];
+                    batch.clear();
+                }
+            }
+
+            if (!batch.isEmpty()) {
+                int[] results = postBatch(nocoTableUrl, headers, batch);
+                successCount += results[0];
+                failCount += results[1];
+            }
+
+            System.out.println("Table " + tableName + " synced. Success: " + successCount + ", Fail: " + failCount);
+
+        } catch (Exception e) {
+            errors.add("Table " + tableName + " failed: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private int[] postBatch(String url, HttpHeaders headers, List<Map<String, Object>> batch) {
+        int success = 0, fail = 0;
+        for (Map<String, Object> record : batch) {
+            try {
+                restTemplate.postForEntity(url, new HttpEntity<>(record, headers), String.class);
+                success++;
+            } catch (Exception e) {
+                fail++;
+                System.err.println("Row failed: " + e.getMessage() + " | " + record);
+            }
+        }
+        return new int[]{success, fail};
+    }
+
+    private boolean isSystemColumn(String name) {
+        return name == null || name.startsWith("pg_")
+                || Set.of("xmin", "xmax", "ctid", "tableoid", "cmin", "cmax").contains(name);
+    }
+
+    private Object toJsonSafeValue(Object value, int sqlType, String typeName) {
+        if (value == null) return null;
+        if (value instanceof Array arr) {
+            try { return Arrays.asList((Object[]) arr.getArray()); } catch (SQLException e) { return "ARRAY_ERROR"; }
+        }
+        if (value instanceof byte[] bytes) return Base64.getEncoder().encodeToString(bytes);
+        if (value instanceof Timestamp ts) return ts.toString();
+        if (value instanceof Date d) return d.toString();
+        if (value instanceof Time t) return t.toString();
+        if (value instanceof UUID uuid) return uuid.toString();
+        if (value instanceof Number || value instanceof Boolean) return value;
+        return value.toString();
+    }
+}

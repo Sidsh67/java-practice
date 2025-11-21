@@ -1,0 +1,62 @@
+package com.sse.client.component;
+
+package com.sse.client.component;
+
+import org.springframework.stereotype.Service;
+
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class PostgresService {
+
+    public List<String> getTables(DbConnectionRequest request) throws SQLException {
+        String url = String.format("jdbc:postgresql://%s:%d/%s",
+                request.getDbHost(),
+                request.getDbPort(),
+                request.getDbName());
+
+        try (Connection conn = DriverManager.getConnection(url, request.getDbUsername(), request.getDbPassword())) {
+            List<String> tables = new ArrayList<>();
+            DatabaseMetaData metaData = conn.getMetaData();
+
+            try (ResultSet rs = metaData.getTables(null, request.getDbSchema(), "%", new String[]{"TABLE"})) {
+                while (rs.next()) {
+                    String tableName = rs.getString("TABLE_NAME");
+                    tables.add(tableName);
+                }
+            }
+
+            return tables;
+        }
+    }
+
+    public List<List<Object>> getTableData(DbConnectionRequest request, String tableName) throws SQLException {
+        String url = String.format("jdbc:postgresql://%s:%d/%s",
+                request.getDbHost(),
+                request.getDbPort(),
+                request.getDbName());
+
+        try (Connection conn = DriverManager.getConnection(url, request.getDbUsername(), request.getDbPassword())) {
+            List<List<Object>> rows = new ArrayList<>();
+
+            String sql = String.format("SELECT * FROM \"%s\".\"%s\"", request.getDbSchema(), tableName);
+            try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                ResultSet rs = stmt.executeQuery();
+                ResultSetMetaData rsMeta = rs.getMetaData();
+                int colCount = rsMeta.getColumnCount();
+
+                while (rs.next()) {
+                    List<Object> row = new ArrayList<>();
+                    for (int i = 1; i <= colCount; i++) {
+                        row.add(rs.getObject(i));
+                    }
+                    rows.add(row);
+                }
+            }
+
+            return rows;
+        }
+    }
+}

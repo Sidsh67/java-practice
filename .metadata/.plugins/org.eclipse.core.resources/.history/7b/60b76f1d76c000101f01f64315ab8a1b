@@ -1,0 +1,11 @@
+package com.sse.client.entity;
+
+import lombok.Data;
+
+@Data
+public class SyncRequest {
+    private ConnectionRequest connection;
+    private String tableName;           
+    private String nocodbProjectId;    
+    private String nocodbTableName;     
+}

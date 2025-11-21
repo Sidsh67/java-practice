@@ -1,0 +1,41 @@
+package com.sse.client.entity;
+
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
+@Data
+@NoArgsConstructor
+public class ConnectionRequest1 {
+
+    // Database credentials
+    @NotBlank(message = "Database type is required")
+    private String dbType;     // e.g. "postgresql" or "mysql"
+
+    @NotBlank(message = "Host is required")
+    private String host;       // e.g. "localhost"
+
+    @NotNull(message = "Port is required")
+    private Integer port;      // e.g. 5432
+
+    @NotBlank(message = "Username is required")
+    private String username;
+
+    @NotBlank(message = "Password is required")
+    private String password;
+
+    @NotBlank(message = "Database name is required")
+    private String databaseName;
+
+    // NocoDB credentials
+    @NotBlank(message = "NocoDB URL is required")
+    private String nocodbUrl;  // e.g. "http://localhost:8080"
+
+    @NotBlank(message = "API token is required")
+    private String apiToken;   // NocoDB API token
+
+    @NotBlank(message = "Base ID is required")
+    private String baseId;
+}

@@ -1,0 +1,60 @@
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+public class ConnectionRequest {
+
+    // NocoDB integration info
+    @NotBlank(message = "Title is required")
+    private String title;      // e.g. "cocodb_demo"
+
+    @NotNull(message = "Config is required")
+    private Config config;     // nested object for connection details
+
+    // Database credentials (can be part of config too)
+    @NotBlank(message = "Database type is required")
+    private String dbType;
+
+    @NotBlank(message = "NocoDB URL is required")
+    private String nocodbUrl;
+
+    @NotBlank(message = "API token is required")
+    private String apiToken;
+
+    @NotBlank(message = "Base ID is required")
+    private String baseId;
+
+    @Data
+    @NoArgsConstructor
+    public static class Config {
+        @NotBlank
+        private String client;
+
+        @NotNull
+        private Connection connection;
+
+        private String[] searchPath;
+
+        @Data
+        @NoArgsConstructor
+        public static class Connection {
+            @NotBlank
+            private String host;
+
+            @NotNull
+            private Integer port;
+
+            @NotBlank
+            private String user;
+
+            @NotBlank
+            private String password;
+
+            @NotBlank
+            private String database;
+        }
+    }
+}

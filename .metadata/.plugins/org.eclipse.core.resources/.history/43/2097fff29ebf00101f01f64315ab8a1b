@@ -1,0 +1,105 @@
+package com.sse.client.component;
+
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+@Service
+public class NocoDBSyncService {
+
+    private final OkHttpClient client = new OkHttpClient();
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    public int syncData(SyncRequest request) throws Exception {
+        // 1. Fetch data from NocoDB (use /records endpoint)
+        String url = String.format(
+            "http://172.31.252.101:9080/api/v2/tables/%s/records",
+            request.getTableName()
+        );
+
+        Request httpRequest = new Request.Builder()
+                .url(url)
+                .header("xc-token", request.getApiToken())
+                .build();
+
+        try (Response response = client.newCall(httpRequest).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("Failed to fetch from NocoDB: " + response.body().string());
+            }
+
+            String json = response.body().string();
+            JsonNode root = mapper.readTree(json);
+            JsonNode list = root.get("list");
+            if (list == null || !list.isArray()) {
+                throw new IOException("Invalid NocoDB response: no 'list' field found");
+            }
+
+            // 2. Connect to target PostgreSQL DB dynamically
+            String jdbcUrl = String.format(
+                "jdbc:postgresql://%s:%d/%s",
+                request.getDbHost(), request.getDbPort(), request.getDbName()
+            );
+
+            try (Connection conn = DriverManager.getConnection(jdbcUrl, request.getDbUsername(), request.getDbPassword())) {
+                conn.setAutoCommit(false);
+                int inserted = 0;
+
+                for (JsonNode node : list) {
+                    List<String> columns = new ArrayList<>();
+                    List<String> placeholders = new ArrayList<>();
+                    List<Object> values = new ArrayList<>();
+
+                    Iterator<String> fieldNames = node.fieldNames();
+                    while (fieldNames.hasNext()) {
+                        String field = fieldNames.next();
+                        JsonNode val = node.get(field);
+
+                        columns.add(field); // assumes same column names in DB
+                        placeholders.add("?");
+                        if (val.isInt()) values.add(val.asInt());
+                        else if (val.isDouble()) values.add(val.asDouble());
+                        else if (val.isBoolean()) values.add(val.asBoolean());
+                        else if (val.isNull()) values.add(null);
+                        else values.add(val.asText());
+                    }
+
+                    if (columns.isEmpty()) continue;
+
+                    String sql = String.format(
+                        "INSERT INTO \"%s\".\"%s\" (%s) VALUES (%s)",
+                        request.getDbSchema(),
+                        request.getTableName(),
+                        String.join(",", columns),
+                        String.join(",", placeholders)
+                    );
+
+                    try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+                        for (int i = 0; i < values.size(); i++) {
+                            stmt.setObject(i + 1, values.get(i));
+                        }
+                        stmt.executeUpdate();
+                        inserted++;
+                    }
+                }
+
+                conn.commit();
+                return inserted;
+            }
+        }
+    }
+
+    }
+

@@ -1,0 +1,25 @@
+package com.sse.client.entity;
+
+import java.util.List;
+import java.util.Map;
+
+import lombok.Data;
+
+@Data
+public class TestConnectionRequest1 {
+    private String client;
+    private Map<String, Object> connection;
+    private List<String> searchPath;
+}
+
+//{
+//	  "client": "pg",
+//	  "connection": {
+//	    "host": "172.31.252.101",
+//	    "port": "5432",
+//	    "user": "postgres",
+//	    "password": "password",
+//	    "database": "test123"
+//	  },
+//	  "searchPath": ["public"]
+//	}

@@ -1,0 +1,29 @@
+package com.sse.client.component;
+
+import java.util.Map;
+
+import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+@Data
+public class SyncRequest {
+ 
+    private String apiToken;
+
+    // Target DB connection
+    private String dbHost;
+    private int dbPort;
+    private String dbUsername;
+    private String dbPassword;
+    private String dbName;
+    private String dbSchema;
+    private String dbTable;
+
+//    // Optional: fields mapping (nocodbField -> dbColumn)
+//    private Map<String, String> fieldMapping;
+
+
+}

@@ -1,0 +1,16 @@
+package com.sse.client.component;
+
+package com.example.nocodb.model;
+
+import lombok.Data;
+
+@Data
+public class NocoDBRequest {
+    private String projectName;
+    private String dbHost;
+    private int dbPort;
+    private String dbName;
+    private String dbUser;
+    private String dbPassword;
+    private String dbSchema;
+}
